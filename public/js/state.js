@@ -1,6 +1,6 @@
 export const SPRINT_TASKS = [
   { id: 'd1_map', day: 'Day 1 · 搭骨架', text: '全屏通览「原子核骨干网（29核）」，看清总→魂→体→保如何相连', actionLabel: '开全屏网', action: { type: 'graph_atoms_fs' } },
-  { id: 'd1_m1_m2', day: 'Day 1 · 搭骨架', text: '专注模式啃透 M1 + M2 的 10 道底层原子核（导论–第5章）', actionLabel: '去啃核', action: { type: 'essays', mod: 'M1', layer: 'atom', focus: true } },
+  { id: 'd1_m1_m2', day: 'Day 1 · 搭骨架', text: '专注模式啃透 M1 + M2 的 10 道底层原子核（导论–第5章）', actionLabel: '去啃核', action: { type: 'essays', mod: 'M1,M2', layer: 'atom', focus: true } },
   { id: 'd1_mcq1', day: 'Day 1 · 搭骨架', text: '151道必考选择题顺序通刷第 1 轮，睡前清空错题本', actionLabel: '刷选择', action: { type: 'mcq', mode: 'seq' } },
   { id: 'd2_m3', day: 'Day 2 · 破核心', text: '集中攻克 M3「五位一体+科教人才」12 道底层原子核（第6–12章）', actionLabel: '啃M3核', action: { type: 'essays', mod: 'M3', layer: 'atom', focus: true } },
   { id: 'd2_m4', day: 'Day 2 · 破核心', text: '攻克 M4「安全/强军/统一/外交/自我革命」7 道底层原子核（第13–17章）', actionLabel: '啃M4核', action: { type: 'essays', mod: 'M4', layer: 'atom', focus: true } },
@@ -77,9 +77,19 @@ export const state = {
 
   // Reader state
   currentReaderChapter: 'ch00',
+  readerTarget: {},
 };
 
 export const $ = (id) => document.getElementById(id);
+
+export function alignBelowHeader(el) {
+  requestAnimationFrame(() => {
+    if (!el?.getClientRects().length) return;
+    const header = document.querySelector('.topbar');
+    el.style.scrollMarginTop = ((header?.offsetHeight || 0) + 12) + 'px';
+    el.scrollIntoView({ behavior: 'instant', block: 'start' });
+  });
+}
 
 export function escHtml(s) {
   return String(s ?? '')
@@ -180,6 +190,7 @@ export function toggleTheme() {
 // Navigation bus populated by app.js
 export const nav = {
   switchView: () => {},
+  openEssays: () => {},
   jumpToEssay: () => {},
   jumpToChapterEssays: () => {},
   jumpToMcq: () => {},

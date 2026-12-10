@@ -1,3 +1,4 @@
+import { pastEssayIds } from './navigation.js';
 import {
   $,
   escHtml,
@@ -1619,6 +1620,7 @@ function renderAtomInspector(atomId) {
   if (!panel || !net) return;
   const a = net.nodes.find((n) => n.id === atomId) || net.nodes[0];
   if (!a) return;
+  if (activeInspector.kind !== 'atom' || activeInspector.id !== a.id) panel.scrollTop = 0;
   activeInspector = { kind: 'atom', id: a.id };
   const q = state.data.textbookReviewBank.questions.find((x) => x.id === a.id);
   const modVar = MOD_COLOR_VARS[a.moduleId] || getModColor(a.moduleId);
@@ -1806,6 +1808,7 @@ function renderBridgeInspector(bridgeId) {
   const panel = $('graphInspector');
   const b = state.data.macroArchitecture.bridges.find((x) => x.id === bridgeId);
   if (!b || !panel) return;
+  if (activeInspector.kind !== 'bridge' || activeInspector.id !== b.id) panel.scrollTop = 0;
   activeInspector = { kind: 'bridge', id: b.id };
   const tocMap = new Map(state.data.syllabusToc.map((u) => [u.id, u]));
   const cids = [b.from, ...b.targets];
@@ -1851,6 +1854,7 @@ export function renderInspector(nodeId) {
   if (!panel) return;
   const node = state.data.knowledgeGraph.nodes.find((n) => n.id === nodeId);
   if (!node) return;
+  if (activeInspector.kind !== 'node' || activeInspector.id !== node.id) panel.scrollTop = 0;
   activeInspector = { kind: 'node', id: node.id };
   const tocMap = new Map(state.data.syllabusToc.map((u) => [u.id, u]));
 
@@ -1919,9 +1923,7 @@ export function renderInspector(nodeId) {
     `;
     $('insGoModEssays')?.addEventListener('click', () => {
       exitGraphFullscreen();
-      state.essayMod = node.id;
-      state.essayCh = 'ALL';
-      nav.switchView('essays');
+      nav.openEssays({ mod: node.id, focus: false });
     });
     panel.querySelectorAll('[data-pick-ch]').forEach((b) => {
       b.addEventListener('click', () => {
@@ -2238,6 +2240,13 @@ function bindGraphControlsOnce() {
 }
 
 // ==================== TOP CONTROLLER & LEARNING JOURNEY ====================
+function openNextDrill() {
+  const drills = state.data.examDrills.drills;
+  state.drillType = 'ALL';
+  state.currentDrillId = drills.find((d) => !state.progress.drillHistory?.[d.id])?.id || drills[0]?.id;
+  nav.switchView('drill');
+}
+
 function updateArchitectureStats() {
   const allQs = state.data.textbookReviewBank.questions;
   const atomQs = allQs.filter((q) => q.layer === 'atom');
@@ -2299,12 +2308,7 @@ function updateArchitectureStats() {
       smartBtn.textContent = '专攻 29 道底层原子核 →';
       smartBtn.onclick = () => {
         exitGraphFullscreen();
-        state.essayMod = 'ALL';
-        state.essayCh = 'ALL';
-        state.essayTier = 'ALL';
-        state.essayLayer = 'atom';
-        state.focusMode = true;
-        nav.switchView('essays');
+        nav.openEssays({ layer: 'atom', focus: true });
       };
     }
   } else if (drillIdsDone.length < drills.length) {
@@ -2315,7 +2319,7 @@ function updateArchitectureStats() {
       smartBtn.textContent = '去跨章实战演练 →';
       smartBtn.onclick = () => {
         exitGraphFullscreen();
-        nav.switchView('drill');
+        openNextDrill();
       };
     }
   } else {
@@ -2351,6 +2355,7 @@ function updateArchitectureStats() {
         done: step1Done,
         current: !step1Done,
         onClick: () => {
+          clearBlockingFilters();
           graphLayout = 'atoms';
           syncLayoutTabs();
           syncToolbarByLayout();
@@ -2368,12 +2373,7 @@ function updateArchitectureStats() {
         current: step1Done && !step2Done,
         onClick: () => {
           exitGraphFullscreen();
-          state.essayMod = 'ALL';
-          state.essayCh = 'ALL';
-          state.essayTier = 'ALL';
-          state.essayLayer = 'atom';
-          state.focusMode = true;
-          nav.switchView('essays');
+          nav.openEssays({ layer: 'atom', focus: true });
         },
       },
       {
@@ -2385,7 +2385,7 @@ function updateArchitectureStats() {
         current: step2Done && !step3Done,
         onClick: () => {
           exitGraphFullscreen();
-          nav.switchView('drill');
+          openNextDrill();
         },
       },
       {
@@ -2397,6 +2397,9 @@ function updateArchitectureStats() {
         current: step3Done && !step4Done,
         onClick: () => {
           exitGraphFullscreen();
+          state.mcqMode = 'seq';
+          state.mcqChapter = 'all';
+          state._mcqResetOnSwitch = true;
           nav.switchView('mcq');
         },
       },
@@ -2429,6 +2432,7 @@ export function renderArchitecture() {
     const runTaskAction = (act) => {
       if (!act) return;
       if (act.type === 'graph_atoms_fs') {
+        clearBlockingFilters();
         graphLayout = 'atoms';
         syncLayoutTabs();
         syncToolbarByLayout();
@@ -2437,13 +2441,7 @@ export function renderArchitecture() {
         renderAtomInspector(selectedAtomId);
       } else if (act.type === 'essays') {
         exitGraphFullscreen();
-        state.essayMod = act.mod || 'ALL';
-        state.essayCh = 'ALL';
-        state.essayTier = 'ALL';
-        state.essayLayer = act.layer || 'ALL';
-        if (act.focus != null) state.focusMode = act.focus;
-        if (act.level != null) state.recallLevel = act.level;
-        nav.switchView('essays');
+        nav.openEssays({ ...act, focus: act.focus ?? false });
       } else if (act.type === 'mcq') {
         exitGraphFullscreen();
         state.mcqMode = act.mode || 'seq';
@@ -2452,10 +2450,10 @@ export function renderArchitecture() {
         nav.switchView('mcq');
       } else if (act.type === 'drill') {
         exitGraphFullscreen();
-        nav.switchView('drill');
+        openNextDrill();
       } else if (act.type === 'concepts') {
         exitGraphFullscreen();
-        nav.switchView('concepts');
+        nav.jumpToConcept('');
       }
     };
 
@@ -2552,7 +2550,7 @@ export function renderArchitecture() {
         <div class="past-item">
           <div class="q-badges" style="margin-bottom:4px;">
             <span class="pill pill-red">${escHtml(it.type)}</span>
-            <button class="ch-link-pill" data-past-ch="${it.chapterId}">${escHtml(tocMap.get(it.chapterId)?.label || it.chapterId)}大题 →</button>
+            <button class="ch-link-pill" data-past-ch="${it.chapterId}" data-past-id="${it.id}" aria-label="${escHtml(it.title)} · ${pastEssayIds[it.id] ? '查看对应大题' : '查看本章大题'}">${escHtml(tocMap.get(it.chapterId)?.label || it.chapterId)}大题 →</button>
           </div>
           <div style="font-weight:600;font-size:13.5px;">${escHtml(it.title)}</div>
           <div class="muted text-xs">${escHtml(it.note)}</div>
@@ -2562,7 +2560,11 @@ export function renderArchitecture() {
     peBox.querySelectorAll('[data-past-ch]').forEach((btn) => {
       btn.addEventListener('click', () => {
         exitGraphFullscreen();
-        nav.jumpToChapterEssays(btn.dataset.pastCh);
+        const { pastCh, pastId } = btn.dataset;
+        const target = state.data.textbookReviewBank.questions.find(
+          (q) => q.id === pastEssayIds[pastId] && q.chapterId === pastCh
+        );
+        nav.jumpToChapterEssays(pastCh, target?.id);
       });
     });
   }

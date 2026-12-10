@@ -1,4 +1,5 @@
-import { $, escHtml, state, saveProgress, showToast, nav } from './state.js';
+import { bindRelatedLinks } from './navigation.js';
+import { $, alignBelowHeader, escHtml, state, saveProgress, showToast, nav } from './state.js';
 
 // Two-step 3-second guard on #btnMcqNewRound (capture phase intercepts app.js listener without modifying app.js)
 let newRoundGuardBound = false;
@@ -133,7 +134,10 @@ export function renderMcq() {
   $('mcqPos').textContent = `第 ${state.mcqCursor + 1} / ${state.mcqQueue.length} 题`;
   $('mcqOrigId').textContent = `原题 #${q.id}`;
   $('mcqChapterBadge').textContent = `${q.chapterTitle} · ${q.pageRef || ''}`;
-  $('mcqStem').textContent = q.stem;
+  const stem = $('mcqStem');
+  if (stem.dataset.id !== String(q.id) && stem.getBoundingClientRect().top < 0) alignBelowHeader($('mcqCard'));
+  stem.dataset.id = q.id;
+  stem.textContent = q.stem;
   $('btnMcqStar').textContent = isStar ? '★ 已收藏' : '☆ 收藏';
   $('btnMcqRmWrong').classList.toggle('hidden', !isWrong);
 
@@ -154,6 +158,8 @@ export function renderMcq() {
 
   const fb = $('mcqFeedback');
   if (revealed) {
+    fb.onpointerdown = () => clearTimeout(state.autoNextTimer);
+    fb.onfocusin = () => clearTimeout(state.autoNextTimer);
     fb.classList.remove('hidden', 'ok', 'bad');
     const isRight = isMem || userAns === q.answer;
     fb.classList.add(isRight ? 'ok' : 'bad');
@@ -178,13 +184,11 @@ export function renderMcq() {
     // Bidirectional penetration to linked Essay
     const linkedEssayIds = (state.data.crossLinks?.mcqToQuestions || {})[q.id] || [];
     const essayBtn = $('btnMcqJumpEssay');
-    if (linkedEssayIds.length) {
-      essayBtn.classList.remove('hidden');
-      essayBtn.textContent = `关联大题 (${linkedEssayIds.length}) →`;
-      essayBtn.onclick = () => nav.jumpToEssay(linkedEssayIds[0]);
-    } else {
-      essayBtn.classList.add('hidden');
-    }
+    const essays = linkedEssayIds.map((id) => state.data.textbookReviewBank.questions.find((item) => item.id === id))
+      .filter(Boolean).map((item) => ({ id: item.id, label: item.question }));
+    essayBtn.classList.toggle('hidden', !essays.length);
+    essayBtn.textContent = '关联大题 (' + essays.length + ') ' + (essays.length > 1 ? '▾' : '→');
+    bindRelatedLinks(essayBtn, $('mcqRelatedEssays'), essays, nav.jumpToEssay);
   } else {
     fb.classList.add('hidden');
   }
@@ -280,7 +284,9 @@ export function openSheet() {
     </div>
   `;
 
+  clearTimeout(state.autoNextTimer);
   modal.classList.remove('hidden');
+  grid.querySelector('.cur')?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
 }
 
 export function handleMcqKeydown(e) {

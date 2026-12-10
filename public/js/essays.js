@@ -1,4 +1,4 @@
-import { $, escHtml, state, saveProgress, showToast, nav, getModColor, MOD_COLOR_VARS } from './state.js';
+import { $, alignBelowHeader, escHtml, state, saveProgress, showToast, nav, getModColor, MOD_COLOR_VARS } from './state.js';
 
 let mindMapSeq = 0;
 
@@ -161,7 +161,10 @@ function formatClozeText(raw, masked) {
 
 export function getFilteredEssays() {
   let list = state.data.textbookReviewBank.questions.slice();
-  if (state.essayMod !== 'ALL') list = list.filter((q) => q.moduleId === state.essayMod);
+  if (state.essayMod !== 'ALL') {
+    const modules = state.essayMod.split(',');
+    list = list.filter((q) => modules.includes(q.moduleId));
+  }
   if (state.essayCh !== 'ALL') list = list.filter((q) => q.chapterId === state.essayCh);
   if (state.essayLayer && state.essayLayer !== 'ALL') list = list.filter((q) => q.layer === state.essayLayer);
   if (state.essayTier === 'PRIORITY') {
@@ -515,7 +518,7 @@ function buildEssayCard(q) {
 export function renderEssays() {
   $('view-essays')?.classList.toggle('essays-focus-active', Boolean(state.focusMode));
 
-  document.querySelectorAll('#essayModuleTabs .chip').forEach((b) => b.classList.toggle('active', b.dataset.mod === state.essayMod));
+  document.querySelectorAll('#essayModuleTabs .chip').forEach((b) => b.classList.toggle('active', state.essayMod.split(',').includes(b.dataset.mod)));
   document.querySelectorAll('#essayLayerGroup .recall-btn').forEach((b) => b.classList.toggle('active', b.dataset.layer === state.essayLayer));
   document.querySelectorAll('#recallLevelGroup .recall-btn').forEach((b) => b.classList.toggle('active', Number(b.dataset.level) === state.recallLevel));
   if ($('essayChapterSelect')) $('essayChapterSelect').value = state.essayCh;
@@ -549,6 +552,7 @@ export function renderEssays() {
         state.progress.preferences.focusMode = false;
         saveProgress();
         renderEssays();
+        nav.syncUrl(true);
       });
     } else {
       focusBar.classList.add('hidden');
@@ -590,6 +594,7 @@ export function renderEssays() {
         state.recallLevel = Number(b.dataset.focusLevel);
         state.progress.preferences = state.progress.preferences || {};
         state.progress.preferences.recallLevel = state.recallLevel;
+        nav.syncUrl(true);
         saveProgress();
         renderEssays();
       });
@@ -613,18 +618,20 @@ export function renderEssays() {
       state.progress.preferences.focusMode = false;
       saveProgress();
       renderEssays();
+      nav.syncUrl(true);
     });
 
     box.appendChild(buildEssayCard(q));
+    if (box.dataset.focusId !== q.id) alignBelowHeader(focusBar);
+    box.dataset.focusId = q.id;
     state._pendingEssayScrollId = null;
   } else {
     focusBar.classList.add('hidden');
+    delete box.dataset.focusId;
     list.forEach((q) => box.appendChild(buildEssayCard(q)));
     if (targetId) {
       const targetEl = box.querySelector(`[data-qid="${CSS.escape(targetId)}"]`);
-      if (targetEl) {
-        setTimeout(() => targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
-      }
+      if (targetEl) alignBelowHeader(targetEl);
       state._pendingEssayScrollId = null;
     }
   }
@@ -640,6 +647,7 @@ export function handleEssayKeydown(e) {
     state.recallLevel = Number(e.key);
     state.progress.preferences = state.progress.preferences || {};
     state.progress.preferences.recallLevel = state.recallLevel;
+    nav.syncUrl(true);
     saveProgress();
     renderEssays();
     showToast(`已切换至回忆等级 ${e.key}`);

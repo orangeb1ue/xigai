@@ -1,4 +1,6 @@
-import { $, escHtml, state, nav } from './state.js';
+import { $, alignBelowHeader, escHtml, state, nav } from './state.js';
+import { findPassage } from './navigation.js';
+import { fetchChunk } from './textbook-drawer.js';
 
 const SUGGESTED_SEARCHES = ['中国式现代化', '两个确立', '新质生产力', '全过程人民民主', '自我革命'];
 
@@ -71,7 +73,9 @@ function highlightTextNodes(root, terms) {
   }
 }
 
-export async function loadReaderChapter(chId, highlightTerm = '') {
+export async function loadReaderChapter(chId, target = {}) {
+  state.readerTarget = target;
+  const { chunk, paragraph, highlight = '' } = target;
   const seq = ++reqSeq;
   state.currentReaderChapter = chId;
   $('searchResultsView').classList.add('hidden');
@@ -82,12 +86,14 @@ export async function loadReaderChapter(chId, highlightTerm = '') {
   const body = $('readerBody');
   body.innerHTML = '<p class="muted" style="text-indent:0;">正在加载本章正文...</p>';
 
-  let u;
+  let u, passage;
   try {
     const res = await fetch(`/api/chapter/${encodeURIComponent(chId)}`);
     if (seq !== reqSeq) return;
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     u = await res.json();
+    if (seq !== reqSeq) return;
+    if (chunk) passage = (await fetchChunk(chunk).catch(() => null))?.chunk;
     if (seq !== reqSeq) return;
   } catch (err) {
     if (seq !== reqSeq) return;
@@ -99,7 +105,7 @@ export async function loadReaderChapter(chId, highlightTerm = '') {
         <button type="button" class="btn btn-primary" id="btnReaderRetry">重新加载本章</button>
       </div>
     `;
-    $('btnReaderRetry')?.addEventListener('click', () => loadReaderChapter(chId, highlightTerm));
+    $('btnReaderRetry')?.addEventListener('click', () => loadReaderChapter(chId, target));
     return;
   }
 
@@ -143,24 +149,29 @@ export async function loadReaderChapter(chId, highlightTerm = '') {
 
   body.innerHTML = html;
 
-  const hlTerms = splitHighlightTerms(highlightTerm);
+  const hlTerms = splitHighlightTerms(highlight);
   if (hlTerms.length) {
     highlightTextNodes(body, hlTerms);
   }
 
   $('btnReaderGoEssays')?.addEventListener('click', () => nav.jumpToChapterEssays(chId));
-  if (hlTerms.length) {
-    setTimeout(() => {
-      if (seq !== reqSeq) return;
-      const m = body.querySelector('.hl-mark');
-      if (m) m.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }, 60);
+  // Limit the landing point to the selected passage, even if the term occurs earlier.
+  const paragraphs = [...body.querySelectorAll('p')];
+  let destination = paragraph != null ? paragraphs[Number(paragraph)] : null;
+  if (passage?.chapterId === chId) {
+    destination = findPassage(paragraphs, passage.text);
+  }
+  if (!destination && hlTerms.length) destination = body.querySelector('.hl-mark');
+  if (destination) {
+    destination.classList.add('reader-target');
+    alignBelowHeader(destination);
   }
 }
 
 export async function runGlobalSearch() {
   const q = ($('globalSearchInput')?.value || '').trim();
   if (!q) return;
+  window.scrollTo({ top: 0, behavior: 'instant' });
   const seq = ++reqSeq;
 
   let out;
@@ -190,8 +201,7 @@ export async function runGlobalSearch() {
     $('btnSearchRetry')?.addEventListener('click', () => runGlobalSearch().then(() => nav.syncUrl(false)));
     $('btnSearchErrBack')?.addEventListener('click', () => {
       if ($('globalSearchInput')) $('globalSearchInput').value = '';
-      loadReaderChapter(state.currentReaderChapter);
-      nav.syncUrl(false);
+      nav.jumpToReader(state.currentReaderChapter);
     });
     return;
   }
@@ -228,8 +238,7 @@ export async function runGlobalSearch() {
     });
     $('btnSearchEmptyBack')?.addEventListener('click', () => {
       if ($('globalSearchInput')) $('globalSearchInput').value = '';
-      loadReaderChapter(state.currentReaderChapter);
-      nav.syncUrl(false);
+      nav.jumpToReader(state.currentReaderChapter);
     });
     return;
   }
@@ -300,7 +309,7 @@ export async function runGlobalSearch() {
           <div class="q-badges"><span class="pill pill-blue">${escHtml((c.breadcrumb || []).join(' › '))}</span><span class="pill pill-gray">P${escHtml(c.pageStart || '')}</span></div>
           <div style="display:flex;gap:6px;align-items:center;">
             <button type="button" class="page-ref-btn" data-sr-chunk="${escHtml(c.chunkId)}">侧栏高亮上下文</button>
-            <button type="button" class="btn btn-xs btn-ghost" data-sr-ch="${escHtml(c.chapterId)}">全屏读本章 →</button>
+            <button type="button" class="btn btn-xs btn-ghost" data-sr-ch="${escHtml(c.chapterId)}" data-reader-chunk="${escHtml(c.chunkId)}">全屏读本章 →</button>
           </div>
         </div>
         <p class="serif" style="margin:0;line-height:1.85;text-indent:2em;">${hl(c.text)}</p>
@@ -321,6 +330,6 @@ export async function runGlobalSearch() {
     }));
   });
   box.querySelectorAll('[data-sr-ch]').forEach((b) => b.addEventListener('click', () => {
-    nav.jumpToReader(b.dataset.srCh, q);
+    nav.jumpToReader(b.dataset.srCh, { chunk: b.dataset.readerChunk, highlight: q });
   }));
 }

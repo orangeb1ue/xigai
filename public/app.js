@@ -23,6 +23,9 @@ function buildHash() {
     if (state.essayCh && state.essayCh !== 'ALL') p.set('ch', state.essayCh);
     if (state.essayTier && state.essayTier !== 'ALL') p.set('tier', state.essayTier);
     if (state.essayLayer && state.essayLayer !== 'ALL') p.set('layer', state.essayLayer);
+    if (state.essayQuery) p.set('search', state.essayQuery);
+    p.set('focus', state.focusMode ? '1' : '0');
+    p.set('level', String(state.recallLevel));
     const essayQ = state.essayTargetId || state._pendingEssayScrollId;
     if (essayQ) p.set('q', essayQ);
   } else if (state.currentView === 'drill') {
@@ -43,6 +46,10 @@ function buildHash() {
       p.set('search', sq);
     } else if (state.currentReaderChapter) {
       p.set('ch', state.currentReaderChapter);
+      const { chunk, paragraph, highlight } = state.readerTarget;
+      if (chunk) p.set('chunk', chunk);
+      else if (paragraph != null) p.set('para', paragraph);
+      if (highlight) p.set('hl', highlight);
     }
   }
   return '#' + p.toString();
@@ -70,6 +77,10 @@ function activateViewDom(viewName) {
 }
 
 function switchView(viewName, opts = {}) {
+  if (viewName !== 'mcq') {
+    clearTimeout(state.autoNextTimer);
+    $('sheetModal')?.classList.add('hidden');
+  }
   if (viewName !== 'architecture') {
     exitGraphFullscreen();
   }
@@ -87,7 +98,7 @@ function switchView(viewName, opts = {}) {
     buildMcqQueue(reset, opts.targetMcqId ?? null);
   }
   if (viewName === 'concepts') renderConcepts();
-  if (viewName === 'reader') loadReaderChapter(state.currentReaderChapter, opts.highlight || '');
+  if (viewName === 'reader') loadReaderChapter(state.currentReaderChapter, opts.readerTarget || state.readerTarget);
 
   if (!opts.skipHistory) syncUrl(Boolean(opts.replaceHistory));
   if (!opts.preserveScroll) window.scrollTo({ top: 0, behavior: 'instant' });
@@ -121,14 +132,18 @@ function applyHashRoute() {
     state.essayCh = p.get('ch') || 'ALL';
     state.essayTier = p.get('tier') || 'ALL';
     state.essayLayer = p.get('layer') || 'ALL';
-    state.essayQuery = '';
-    if ($('essaySearchInput')) $('essaySearchInput').value = '';
+    state.essayQuery = p.get('search') || '';
+    if ($('essaySearchInput')) $('essaySearchInput').value = state.essayQuery;
+    state.focusCursor = 0;
+    state.focusMode = p.has('focus') ? p.get('focus') === '1' : Boolean(state.progress.preferences?.focusMode);
+    const level = Number(p.get('level'));
+    state.recallLevel = [1, 2, 3].includes(level) ? level : state.progress.preferences?.recallLevel || 2;
     state.essayTargetId = p.get('q') || null;
     state._pendingEssayScrollId = state.essayTargetId;
     switchView('essays', { skipHistory: true });
   } else if (targetView === 'drill') {
     state.drillType = p.get('type') || 'ALL';
-    if (p.get('id')) state.currentDrillId = p.get('id');
+    state.currentDrillId = p.get('id');
     switchView('drill', { skipHistory: true });
   } else if (targetView === 'mcq') {
     state.mcqMode = p.get('mode') || 'seq';
@@ -146,7 +161,9 @@ function applyHashRoute() {
       runGlobalSearch();
     } else {
       state.currentReaderChapter = p.get('ch') || 'ch00';
-      switchView('reader', { skipHistory: true });
+      switchView('reader', { skipHistory: true, readerTarget: {
+        chunk: p.get('chunk'), paragraph: p.get('para'), highlight: p.get('hl') || '',
+      } });
     }
   } else {
     switchView('architecture', { skipHistory: true });
@@ -160,29 +177,23 @@ nav.switchView = (v) => switchView(v);
 nav.syncUrl = syncUrl;
 nav.openTextbook = openTextbookDrawer;
 
-nav.jumpToEssay = (qid) => {
-  state.essayMod = 'ALL';
-  state.essayCh = 'ALL';
+nav.openEssays = ({ mod = 'ALL', chapter = 'ALL', layer = 'ALL', qid = null, focus = state.focusMode, level = state.recallLevel } = {}) => {
+  state.essayMod = mod;
+  state.essayCh = chapter;
+  state.essayLayer = layer;
   state.essayTier = 'ALL';
-  state.essayLayer = 'ALL';
   state.essayQuery = '';
-  if ($('essaySearchInput')) $('essaySearchInput').value = '';
+  state.focusCursor = 0;
+  state.focusMode = focus;
+  state.recallLevel = level;
   state.essayTargetId = qid;
   state._pendingEssayScrollId = qid;
+  if ($('essaySearchInput')) $('essaySearchInput').value = '';
   switchView('essays');
 };
 
-nav.jumpToChapterEssays = (chId) => {
-  state.essayMod = 'ALL';
-  state.essayCh = chId;
-  state.essayTier = 'ALL';
-  state.essayLayer = 'ALL';
-  state.essayQuery = '';
-  state.essayTargetId = null;
-  state._pendingEssayScrollId = null;
-  if ($('essaySearchInput')) $('essaySearchInput').value = '';
-  switchView('essays');
-};
+nav.jumpToEssay = (qid) => nav.openEssays({ qid });
+nav.jumpToChapterEssays = (chapter, qid) => nav.openEssays({ chapter, qid });
 
 nav.jumpToMcq = (mcqId) => {
   state.mcqMode = 'seq';
@@ -190,9 +201,9 @@ nav.jumpToMcq = (mcqId) => {
   switchView('mcq', { targetMcqId: mcqId });
 };
 
-nav.jumpToReader = (chId, highlight = '') => {
+nav.jumpToReader = (chId, readerTarget = {}) => {
   state.currentReaderChapter = chId;
-  switchView('reader', { highlight });
+  switchView('reader', { readerTarget });
 };
 
 nav.jumpToSearch = (keyword) => {
@@ -291,6 +302,8 @@ async function bootstrap() {
     });
     $('essaySearchInput')?.addEventListener('input', (e) => {
       state.essayQuery = e.target.value.trim();
+      state.essayTargetId = state._pendingEssayScrollId = null;
+      syncUrl(true);
       state.focusCursor = 0;
       renderEssays();
     });
@@ -311,6 +324,7 @@ async function bootstrap() {
         state.recallLevel = Number(b.dataset.level);
         state.progress.preferences = state.progress.preferences || {};
         state.progress.preferences.recallLevel = state.recallLevel;
+        syncUrl(true);
         saveProgress();
         renderEssays();
       });
@@ -322,6 +336,7 @@ async function bootstrap() {
       state.progress.preferences.focusMode = state.focusMode;
       syncEssaysFocusClass();
       saveProgress();
+      syncUrl(true);
       renderEssays();
     });
     $('btnShowTemplate')?.addEventListener('click', () => $('essayTemplateBox')?.classList.toggle('hidden'));
@@ -331,8 +346,8 @@ async function bootstrap() {
     document.querySelectorAll('#drillTypeFilter .chip').forEach((b) => {
       b.addEventListener('click', () => {
         state.drillType = b.dataset.type;
-        syncUrl(false);
         renderDrill();
+        syncUrl(false);
       });
     });
 
@@ -369,7 +384,7 @@ async function bootstrap() {
       state.progress.mcq.wrongIds = state.progress.mcq.wrongIds.filter((x) => x !== id);
       saveProgress();
       showToast('已移出错题本');
-      if (state.mcqMode === 'wrong') buildMcqQueue(false); else renderMcq();
+      if (state.mcqMode === 'wrong') { buildMcqQueue(false); syncUrl(true); } else renderMcq();
     });
     $('btnMcqBackSeq')?.addEventListener('click', () => { state.mcqMode = 'seq'; state.mcqChapter = 'all'; buildMcqQueue(true); syncUrl(false); });
     $('btnMcqSheet')?.addEventListener('click', openSheet);
@@ -381,6 +396,7 @@ async function bootstrap() {
       saveProgress();
       showToast(`已开启第 ${state.progress.mcq.round} 轮冲刺（错题本已保留）`);
       buildMcqQueue(true);
+      syncUrl(true);
     });
 
     // Concepts search
@@ -394,7 +410,7 @@ async function bootstrap() {
         b.className = 'toc-btn';
         b.dataset.id = u.id;
         b.textContent = u.fullTitle;
-        b.addEventListener('click', () => { loadReaderChapter(u.id); syncUrl(false); });
+        b.addEventListener('click', () => { nav.jumpToReader(u.id); });
         tocEl.appendChild(b);
       });
     }
@@ -402,8 +418,7 @@ async function bootstrap() {
     $('globalSearchInput')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') runGlobalSearch().then(() => syncUrl(false)); });
     $('btnClearSearch')?.addEventListener('click', () => {
       if ($('globalSearchInput')) $('globalSearchInput').value = '';
-      loadReaderChapter(state.currentReaderChapter);
-      syncUrl(false);
+      nav.jumpToReader(state.currentReaderChapter);
     });
 
     // Global keyboard shortcuts (IME-safe, strict z-index Escape stack, overlay isolation)

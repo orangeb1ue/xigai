@@ -1,3 +1,4 @@
+import { bindRelatedLinks } from './navigation.js';
 import { $, escHtml, state, nav } from './state.js';
 
 export function renderConcepts() {
@@ -21,6 +22,10 @@ export function renderConcepts() {
     grid.innerHTML = `<div class="card empty-box" style="grid-column:1/-1;"><h3>未匹配到相关概念</h3><p class="muted">尝试换一个关键词筛选，如「现代化」「两个」「六个」。</p></div>`;
     return;
   }
+
+  // Prefer the selected concept over mentions in other summaries.
+  const exact = items.findIndex((c) => c.name === q);
+  if (exact > 0) items.unshift(...items.splice(exact, 1));
 
   items.forEach((c) => {
     const linkedQIds = c2q[c.conceptId] || [];
@@ -54,11 +59,16 @@ export function renderConcepts() {
         ${linkedMIds.length ? `<button type="button" class="btn btn-xs btn-secondary btn-c-mcq">关联选择 (${linkedMIds.length})</button>` : ''}
         <button type="button" class="btn btn-xs btn-ghost btn-c-search" style="margin-left:auto;">全书检索 →</button>
       </div>
+      <div class="related-links" hidden></div>
     `;
 
     card.querySelectorAll('[data-c-q]').forEach((b) => b.addEventListener('click', () => nav.jumpToEssay(b.dataset.cQ)));
     card.querySelector('.btn-c-essay').addEventListener('click', () => nav.jumpToChapterEssays(c.primaryChapterId));
-    card.querySelector('.btn-c-mcq')?.addEventListener('click', () => nav.jumpToMcq(linkedMIds[0]));
+    if (linkedMIds.length) {
+      const links = linkedMIds.map((id) => state.data.mcqBank.questions.find((item) => item.id === id))
+        .filter(Boolean).map((item) => ({ id: item.id, label: '#' + item.id + ' · ' + item.stem }));
+      bindRelatedLinks(card.querySelector('.btn-c-mcq'), card.querySelector('.related-links'), links, nav.jumpToMcq);
+    }
     card.querySelector('.btn-c-drawer').addEventListener('click', () => nav.openTextbook({
       chunkId: (c.primaryChunkIds || [])[0],
       chapterId: c.primaryChapterId,

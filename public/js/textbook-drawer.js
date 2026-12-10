@@ -111,7 +111,7 @@ function renderParagraphs(rawText, terms = []) {
     .join('');
 }
 
-async function fetchChunk(chunkId) {
+export async function fetchChunk(chunkId) {
   if (chunkCache.has(chunkId)) return chunkCache.get(chunkId);
   const res = await fetch(`/api/chunk/${encodeURIComponent(chunkId)}`);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -178,6 +178,7 @@ export async function openTextbookDrawer(opts = {}) {
   body.innerHTML = `<div style="padding:28px 0;text-align:center;font-family:var(--font-sans);" class="muted">正在加载教材原文与高亮定位...</div>`;
 
   const terms = extractHighlightTerms(opts.excerpt, opts.keywords);
+  const readerTarget = {};
   let targetChapterId = opts.chapterId || null;
   let renderedHtml = '';
   let breadcrumbText = '';
@@ -192,6 +193,7 @@ export async function openTextbookDrawer(opts = {}) {
       if (chunkData?.chunk) {
         const { chunk, prevChunk, nextChunk } = chunkData;
         targetChapterId = chunk.chapterId;
+        readerTarget.chunk = chunk.chunkId;
         breadcrumbText = (chunk.breadcrumb || []).join(' › ');
         pageBadge = `P${chunk.pageStart}${chunk.pageEnd && chunk.pageEnd !== chunk.pageStart ? `–P${chunk.pageEnd}` : ''}`;
 
@@ -274,6 +276,7 @@ export async function openTextbookDrawer(opts = {}) {
 
         renderedHtml += `<div class="drawer-breadcrumb">${escHtml(unit.fullTitle)}</div>`;
         if (bestBlock) {
+          readerTarget.paragraph = blocks.slice(0, blocks.indexOf(bestBlock)).reduce((n, block) => n + block.paragraphs.length, 0);
           renderedHtml += `
             <div class="drawer-primary-passage">
               <div class="drawer-passage-tag">${escHtml(bestBlock.title)} · P${escHtml(bestBlock.pageStart || '')}</div>
@@ -327,7 +330,7 @@ export async function openTextbookDrawer(opts = {}) {
           <div class="drawer-related-title">本章关联考点引索（点击直达）</div>
           ${chQs.length ? `
             <div style="display:flex;flex-direction:column;gap:5px;margin-bottom:${chunkMcqs.length ? '8px' : '0'};">
-              ${chQs.slice(0, 4).map((q) => `
+              ${chQs.map((q) => `
                 <button type="button" class="inspector-link-item" data-dr-essay="${escHtml(q.id)}">${escHtml(q.question)}</button>
               `).join('')}
             </div>
@@ -359,7 +362,8 @@ export async function openTextbookDrawer(opts = {}) {
     btnFull.classList.remove('hidden');
     btnFull.onclick = () => {
       closeTextbookDrawer();
-      nav.jumpToReader(targetChapterId, terms[0] || '');
+      const mark = body.querySelector('.drawer-primary-passage .hl-mark');
+      nav.jumpToReader(targetChapterId, { ...readerTarget, highlight: mark?.textContent || '' });
     };
   } else if (btnFull) {
     btnFull.classList.add('hidden');
@@ -382,7 +386,7 @@ export async function openTextbookDrawer(opts = {}) {
   // Auto-scroll smoothly to first highlighted passage
   scrollTimer = setTimeout(() => {
     if (seq !== openSeq) return;
-    const firstMark = body.querySelector('.hl-mark');
+    const firstMark = body.querySelector('.drawer-primary-passage .hl-mark');
     if (firstMark) {
       firstMark.scrollIntoView({ behavior: 'smooth', block: 'center' });
     } else {
