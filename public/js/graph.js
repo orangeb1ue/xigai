@@ -5,6 +5,28 @@ let focusModule = 'ALL'; // 'ALL' | 'M1'..'M4'
 let activeBridgeId = 'ALL'; // 'ALL' | 'B1'..'B6'
 let activeRelType = 'ALL';
 let selectedNodeId = 'M1';
+let isGraphFullscreen = false;
+let heatmapMode = false;
+let graphSearchQuery = '';
+let inspectorCollapsed = false;
+
+export function exitGraphFullscreen() {
+  if (!isGraphFullscreen) return false;
+  isGraphFullscreen = false;
+  $('graphShell')?.classList.remove('fullscreen');
+  if ($('btnGraphFullscreen')) $('btnGraphFullscreen').textContent = '⛶ 全屏放大';
+  document.body.style.overflow = '';
+  return true;
+}
+
+export function toggleGraphFullscreen() {
+  isGraphFullscreen = !isGraphFullscreen;
+  $('graphShell')?.classList.toggle('fullscreen', isGraphFullscreen);
+  if ($('btnGraphFullscreen')) $('btnGraphFullscreen').textContent = isGraphFullscreen ? '✕ 退出全屏 (Esc)' : '⛶ 全屏放大';
+  document.body.style.overflow = isGraphFullscreen ? 'hidden' : '';
+  resetView();
+  renderKnowledgeGraph();
+}
 
 // Pan & Zoom state
 let panX = 0;
@@ -163,8 +185,17 @@ function renderAtomInspector(atomId) {
     </div>
 
     <div style="display:flex;gap:6px;flex-wrap:wrap;">
-      <button class="btn btn-xs btn-primary" id="insAtomStudy">去背这 1 核 →</button>
-      <button class="btn btn-xs btn-amber" id="insAtomText">📖 右侧展开教材原文</button>
+      <button class="btn btn-xs btn-primary" id="insAtomStudy">专注背这 1 核 →</button>
+      <button class="btn btn-xs btn-amber" id="insAtomText">📖 右侧教材原文</button>
+    </div>
+
+    <div class="inspector-section" style="padding:8px 10px;">
+      <div class="inspector-section-title" style="margin-bottom:5px;"><span>⚡ 原地快速打卡（实时点亮图谱）</span></div>
+      <div style="display:flex;gap:5px;">
+        <button class="btn btn-xs ${st === 'unstarted' ? 'btn-dark' : 'btn-ghost'}" data-atom-st="unstarted" style="flex:1;justify-content:center;">未背</button>
+        <button class="btn btn-xs ${st === 'fuzzy' ? 'btn-amber' : 'btn-ghost'}" data-atom-st="fuzzy" style="flex:1;justify-content:center;">模糊</button>
+        <button class="btn btn-xs ${st === 'mastered' ? 'btn-green' : 'btn-ghost'}" data-atom-st="mastered" style="flex:1;justify-content:center;">✓ 已稳握</button>
+      </div>
     </div>
 
     <div class="inspector-section">
@@ -195,7 +226,23 @@ function renderAtomInspector(atomId) {
     ` : ''}
   `;
 
-  $('insAtomStudy')?.addEventListener('click', () => nav.jumpToEssay(a.id));
+  $('insAtomStudy')?.addEventListener('click', () => {
+    exitGraphFullscreen();
+    state.focusMode = true;
+    nav.jumpToEssay(a.id);
+  });
+  panel.querySelectorAll('[data-atom-st]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const nst = b.dataset.atomSt;
+      state.progress.reviewMastery[a.id] = nst;
+      state.progress.reviewMeta = state.progress.reviewMeta || {};
+      const prev = state.progress.reviewMeta[a.id] || { count: 0 };
+      state.progress.reviewMeta[a.id] = { count: prev.count + 1, lastReviewedAt: new Date().toISOString() };
+      saveProgress();
+      renderArchitecture();
+      renderAtomInspector(a.id);
+    });
+  });
   $('insAtomText')?.addEventListener('click', () => {
     const firstEv = (q?.textbookEvidence || [])[0];
     nav.openTextbook({
@@ -206,7 +253,7 @@ function renderAtomInspector(atomId) {
       sourceLabel: `底层原子核「${a.short}」· 教材原文`,
     });
   });
-  panel.querySelectorAll('[data-go-q]').forEach((b) => b.addEventListener('click', () => nav.jumpToEssay(b.dataset.goQ)));
+  panel.querySelectorAll('[data-go-q]').forEach((b) => b.addEventListener('click', () => { exitGraphFullscreen(); nav.jumpToEssay(b.dataset.goQ); }));
   panel.querySelectorAll('[data-pick-atom]').forEach((b) => {
     b.addEventListener('click', () => {
       selectedAtomId = b.dataset.pickAtom;
@@ -288,7 +335,7 @@ function renderAtomNetworkGraph(svg) {
     const d = p1.x === p2.x
       ? `M ${p1.x} ${p1.y + 24} L ${p2.x} ${p2.y - 24}`
       : `M ${p1.x} ${p1.y} Q ${midX} ${midY}, ${p2.x} ${p2.y}`;
-    edgesSvg += `<path d="${d}" fill="none" stroke="${col}" stroke-width="${sw}" opacity="${op}" ${isHi ? `marker-end="url(#atom-arr-${e.type})"` : ''} />`;
+    edgesSvg += `<path class="kg-atom-edge" data-ae-idx="${idx}" d="${d}" fill="none" stroke="${col}" stroke-width="${sw}" opacity="${op}" ${isHi ? `marker-end="url(#atom-arr-${e.type})"` : ''} style="cursor:pointer;" />`;
   });
 
   let nodesSvg = '';
@@ -298,17 +345,27 @@ function renderAtomNetworkGraph(svg) {
     const col = modColors[n.moduleId] || '#1d4ed8';
     const isSel = n.id === selectedAtomId;
     const isNeighbor = hiNodes.has(n.id);
-    const mastered = state.progress.reviewMastery[n.id] === 'mastered';
-    const op = modFilterActive ? (n.moduleId === focusModule ? 1 : 0.2) : (isNeighbor ? 1 : 0.48);
-    const fill = isSel ? col : 'var(--graph-node-bg)';
+    const st = state.progress.reviewMastery[n.id] || 'unstarted';
+    const mastered = st === 'mastered';
+    const fuzzy = st === 'fuzzy';
+    const searchMatch = !graphSearchQuery || (n.short + n.chapterTitle + n.question + n.role).includes(graphSearchQuery);
+    let op = modFilterActive ? (n.moduleId === focusModule ? 1 : 0.2) : (isNeighbor ? 1 : 0.48);
+    if (graphSearchQuery) op = searchMatch ? 1 : 0.14;
+
+    let strokeCol = mastered ? '#059669' : col;
+    let fill = isSel ? col : 'var(--graph-node-bg)';
+    if (heatmapMode && !isSel) {
+      fill = mastered ? 'rgba(5, 150, 105, 0.16)' : fuzzy ? 'rgba(217, 119, 6, 0.16)' : 'rgba(220, 38, 38, 0.12)';
+      strokeCol = mastered ? '#059669' : fuzzy ? '#d97706' : '#dc2626';
+    }
     const txtCol = isSel ? '#ffffff' : 'var(--text)';
     const subCol = isSel ? 'rgba(255,255,255,0.88)' : 'var(--muted)';
     const titleStr = n.short.length > 11 ? n.short.slice(0, 11) + '…' : n.short;
 
     nodesSvg += `
       <g class="kg-atom-node" data-atom-id="${n.id}" opacity="${op}" style="cursor:pointer;">
-        <rect x="${p.x - p.w / 2}" y="${p.y - p.h / 2}" width="${p.w}" height="${p.h}" rx="9" fill="${fill}" stroke="${mastered ? '#059669' : col}" stroke-width="${isSel ? 2.8 : mastered ? 2 : 1.3}"/>
-        <text x="${p.x - p.w / 2 + 10}" y="${p.y - 3}" fill="${txtCol}" font-size="11.5" font-weight="700">${mastered ? '✓ ' : '🧱 '}${escHtml(titleStr)}</text>
+        <rect x="${p.x - p.w / 2}" y="${p.y - p.h / 2}" width="${p.w}" height="${p.h}" rx="9" fill="${fill}" stroke="${strokeCol}" stroke-width="${isSel ? 2.8 : (mastered || heatmapMode) ? 2 : 1.3}"/>
+        <text x="${p.x - p.w / 2 + 10}" y="${p.y - 3}" fill="${txtCol}" font-size="11.5" font-weight="700">${mastered ? '✓ ' : fuzzy ? '△ ' : '🧱 '}${escHtml(titleStr)}</text>
         <text x="${p.x - p.w / 2 + 10}" y="${p.y + 13}" fill="${subCol}" font-size="9.5">${escHtml(n.chapterTitle)} · 可拼 ${n.leverageCount} 题</text>
       </g>
     `;
@@ -335,6 +392,27 @@ function renderAtomNetworkGraph(svg) {
       tooltip.style.left = `${Math.min(rect.width - 290, Math.max(10, ev.clientX - rect.left + 14))}px`;
       tooltip.style.top = `${Math.min(rect.height - 110, Math.max(10, ev.clientY - rect.top + 12))}px`;
       tooltip.innerHTML = `<strong>🧱 ${escHtml(n.short)}</strong><div class="text-xs muted" style="margin-bottom:4px;">${escHtml(n.role)} · 可拼装 ${n.leverageCount} 道衍生大题</div><div>${escHtml(n.question)}</div>`;
+      tooltip.classList.remove('hidden');
+    });
+    el.addEventListener('dblclick', (ev) => {
+      ev.stopPropagation();
+      exitGraphFullscreen();
+      state.focusMode = true;
+      nav.jumpToEssay(aid);
+    });
+    el.addEventListener('mouseleave', () => tooltip?.classList.add('hidden'));
+  });
+
+  svg.querySelectorAll('.kg-atom-edge').forEach((el) => {
+    const e = net.edges[Number(el.getAttribute('data-ae-idx'))];
+    if (!e) return;
+    el.addEventListener('mouseenter', (ev) => {
+      const s = nodeMap.get(e.source);
+      const t = nodeMap.get(e.target);
+      const rect = viewport.getBoundingClientRect();
+      tooltip.style.left = `${Math.min(rect.width - 290, Math.max(10, ev.clientX - rect.left + 14))}px`;
+      tooltip.style.top = `${Math.min(rect.height - 95, Math.max(10, ev.clientY - rect.top + 12))}px`;
+      tooltip.innerHTML = `<strong>🔗 ${escHtml(s?.short || e.source)} → ${escHtml(t?.short || e.target)}</strong><div>${escHtml(e.label)}</div>`;
       tooltip.classList.remove('hidden');
     });
     el.addEventListener('mouseleave', () => tooltip?.classList.add('hidden'));
@@ -844,6 +922,22 @@ function bindGraphControlsOnce() {
   $('btnZoomIn').addEventListener('click', () => { scale = Math.min(2.6, scale * 1.18); applyTransform(); });
   $('btnZoomOut').addEventListener('click', () => { scale = Math.max(0.55, scale * 0.84); applyTransform(); });
   $('btnZoomReset').addEventListener('click', resetView);
+  $('btnGraphFullscreen')?.addEventListener('click', toggleGraphFullscreen);
+  $('btnGraphFullscreenFloat')?.addEventListener('click', toggleGraphFullscreen);
+  $('btnToggleInspector')?.addEventListener('click', () => {
+    inspectorCollapsed = !inspectorCollapsed;
+    $('graphShell')?.classList.toggle('inspector-collapsed', inspectorCollapsed);
+  });
+  $('btnGraphHeatmap')?.addEventListener('click', (e) => {
+    heatmapMode = !heatmapMode;
+    e.currentTarget.classList.toggle('btn-primary', heatmapMode);
+    e.currentTarget.classList.toggle('btn-ghost', !heatmapMode);
+    renderKnowledgeGraph();
+  });
+  $('graphSearchInput')?.addEventListener('input', (e) => {
+    graphSearchQuery = e.target.value.trim();
+    renderKnowledgeGraph();
+  });
 }
 
 export function renderArchitecture() {
@@ -918,25 +1012,120 @@ export function renderArchitecture() {
     smartBtn.onclick = () => { state.mcqMode = 'shuffle'; nav.switchView('mcq'); };
   }
 
-  // 3-Day sprint checklist
+  // Render 4-Step Guided Learning Journey Bar (from Sprint Start -> Exam Hall)
+  const jBar = $('learningJourneyBar');
+  if (jBar) {
+    const step1Done = Boolean(state.progress.sprintTasks['d1_map']);
+    const step2Done = coreMastered >= coreQs.length;
+    const step3Done = drillIdsDone.length >= drills.length;
+    const step4Done = mcqDone >= state.data.mcqBank.totalQuestions && mcqAcc >= 90;
+
+    const steps = [
+      {
+        num: 'STEP 1 · 搭骨架',
+        title: '全屏看透 29 核大网',
+        sub: '先建立总→魂→体→保全局坐标',
+        done: step1Done,
+        current: !step1Done,
+        onClick: () => {
+          graphLayout = 'atoms';
+          document.querySelectorAll('#graphLayoutTabs .chip').forEach((x) => x.classList.toggle('active', x.dataset.layout === 'atoms'));
+          if (!isGraphFullscreen) toggleGraphFullscreen();
+          renderAtomInspector(selectedAtomId);
+        },
+      },
+      {
+        num: `STEP 2 · 啃核 (${coreMastered}/${coreQs.length})`,
+        title: '专注攻克 29 底层原子核',
+        sub: '背透原装积木，解锁 40 拼装题',
+        done: step2Done,
+        current: step1Done && !step2Done,
+        onClick: () => {
+          state.essayMod = 'ALL'; state.essayCh = 'ALL'; state.essayTier = 'ALL'; state.essayLayer = 'atom'; state.focusMode = true;
+          nav.switchView('essays');
+        },
+      },
+      {
+        num: `STEP 3 · 拼装 (${drillIdsDone.length}/${drills.length})`,
+        title: '40 衍生配方 + 10 套实战',
+        sub: '训练考场审题拆解与跨章组装',
+        done: step3Done,
+        current: step2Done && !step3Done,
+        onClick: () => nav.switchView('drill'),
+      },
+      {
+        num: `STEP 4 · 上考场 (${mcqDone}/151)`,
+        title: '151 选择速刷 + 33 概念',
+        sub: '乱序 95%+ 冲刺，考前清零错题',
+        done: step4Done,
+        current: step3Done && !step4Done,
+        onClick: () => nav.switchView('mcq'),
+      },
+    ];
+    jBar.innerHTML = steps.map((s, i) => `
+      <button class="journey-step ${s.done ? 'done' : s.current ? 'current' : ''}" data-jstep="${i}">
+        <div class="journey-step-num"><span>${escHtml(s.num)}</span><span>${s.done ? '✓ 完成' : s.current ? '● 进行中' : '→'}</span></div>
+        <div class="journey-step-title">${escHtml(s.title)}</div>
+        <div class="journey-step-sub">${escHtml(s.sub)}</div>
+      </button>
+    `).join('');
+    jBar.querySelectorAll('[data-jstep]').forEach((b) => {
+      b.addEventListener('click', () => steps[Number(b.dataset.jstep)].onClick());
+    });
+  }
+
+  // Executable 3-Day sprint checklist
   const cl = $('sprintChecklist');
   cl.innerHTML = '';
   const days = [...new Set(SPRINT_TASKS.map((t) => t.day))];
+  const runTaskAction = (act) => {
+    if (!act) return;
+    if (act.type === 'graph_atoms_fs') {
+      graphLayout = 'atoms';
+      document.querySelectorAll('#graphLayoutTabs .chip').forEach((x) => x.classList.toggle('active', x.dataset.layout === 'atoms'));
+      if (!isGraphFullscreen) toggleGraphFullscreen();
+      renderAtomInspector(selectedAtomId);
+    } else if (act.type === 'essays') {
+      state.essayMod = act.mod || 'ALL';
+      state.essayCh = 'ALL';
+      state.essayTier = 'ALL';
+      state.essayLayer = act.layer || 'ALL';
+      if (act.focus != null) state.focusMode = act.focus;
+      if (act.level != null) state.recallLevel = act.level;
+      nav.switchView('essays');
+    } else if (act.type === 'mcq') {
+      state.mcqMode = act.mode || 'seq';
+      state.mcqChapter = 'all';
+      state._mcqResetOnSwitch = true;
+      nav.switchView('mcq');
+    } else if (act.type === 'drill') {
+      nav.switchView('drill');
+    } else if (act.type === 'concepts') {
+      nav.switchView('concepts');
+    }
+  };
   days.forEach((d) => {
     const col = document.createElement('div');
     col.className = 'day-col';
     col.innerHTML = `<div class="day-group-title">${d}</div>`;
     SPRINT_TASKS.filter((t) => t.day === d).forEach((t) => {
       const done = Boolean(state.progress.sprintTasks[t.id]);
-      const lbl = document.createElement('label');
-      lbl.className = `task-item ${done ? 'done' : ''}`;
-      lbl.innerHTML = `<input type="checkbox" ${done ? 'checked' : ''} /><span>${escHtml(t.text)}</span>`;
-      lbl.querySelector('input').addEventListener('change', (e) => {
+      const wrap = document.createElement('div');
+      wrap.className = `task-item-wrap ${done ? 'done' : ''}`;
+      wrap.innerHTML = `
+        <label class="task-check-label">
+          <input type="checkbox" ${done ? 'checked' : ''} />
+          <span class="task-text">${escHtml(t.text)}</span>
+        </label>
+        ${t.action ? `<button class="btn btn-xs btn-soft" style="flex-shrink:0;">${escHtml(t.actionLabel || '去执行')}</button>` : ''}
+      `;
+      wrap.querySelector('input').addEventListener('change', (e) => {
         state.progress.sprintTasks[t.id] = e.target.checked;
         saveProgress();
         renderArchitecture();
       });
-      col.appendChild(lbl);
+      wrap.querySelector('button')?.addEventListener('click', () => runTaskAction(t.action));
+      col.appendChild(wrap);
     });
     cl.appendChild(col);
   });

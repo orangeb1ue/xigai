@@ -56,6 +56,7 @@
         <div class="progress-track">
           <div class="progress-fill" id="dashReadinessBar" style="width:0%"></div>
         </div>
+        <div id="learningJourneyBar" class="journey-bar"></div>
         <div class="kpi-row">
           <div class="kpi">
             <div class="kpi-label">🧱 底层必背原子核（29核）</div>
@@ -96,14 +97,17 @@
             <h2>🗺️ 《习概》全书交互式知识图谱（总 → 魂 → 体 → 保）</h2>
             <p class="muted text-xs" style="margin:2px 0 0;">支持滚轮缩放、拖拽平移、聚焦板块/知识桥、悬浮速览教材核心论断、点击任意节点在右侧穿透大题与原文</p>
           </div>
-          <div class="mode-group" id="graphLayoutTabs">
-            <button class="chip active" data-layout="spine">逻辑骨架视图</button>
-            <button class="chip" data-layout="atoms">🧱 原子核骨干网（29核）</button>
-            <button class="chip" data-layout="web">跨章星图视图</button>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+            <div class="mode-group" id="graphLayoutTabs">
+              <button class="chip active" data-layout="spine">逻辑骨架</button>
+              <button class="chip" data-layout="atoms">🧱 原子核骨干网 (29核)</button>
+              <button class="chip" data-layout="web">跨章星图</button>
+            </div>
+            <button class="btn btn-xs btn-primary" id="btnGraphFullscreen" title="全屏放大探索大网">⛶ 全屏放大</button>
           </div>
         </div>
 
-        <div class="graph-shell">
+        <div class="graph-shell" id="graphShell">
           <div class="graph-canvas-card">
             <div class="graph-controls">
               <div class="mode-group" id="graphFocusTabs">
@@ -114,9 +118,12 @@
                 <button class="chip" data-focus="M4">保 · M4</button>
               </div>
               <div class="toolbar-right">
-                <select id="graphBridgeSelect" class="select">
-                  <option value="ALL">高亮跨章知识桥：全部显示</option>
+                <input type="text" id="graphSearchInput" class="input graph-search-input" placeholder="🔍 搜节点/章节..." />
+                <button class="btn btn-xs btn-ghost" id="btnGraphHeatmap" title="按掌握度红/黄/绿染色">🎨 掌握度热力</button>
+                <select id="graphBridgeSelect" class="select" style="max-width:210px;">
+                  <option value="ALL">跨章桥梁：全部</option>
                 </select>
+                <button class="btn btn-xs btn-ghost" id="btnToggleInspector" title="收起或展开右侧详情栏">⇄ 详情栏</button>
               </div>
             </div>
 
@@ -127,6 +134,7 @@
                 <button class="btn btn-xs btn-ghost" id="btnZoomIn" title="放大">＋</button>
                 <button class="btn btn-xs btn-ghost" id="btnZoomOut" title="缩小">－</button>
                 <button class="btn btn-xs btn-ghost" id="btnZoomReset" title="重置视图">重置</button>
+                <button class="btn btn-xs btn-soft" id="btnGraphFullscreenFloat" title="全屏/退出全屏">⛶</button>
               </div>
             </div>
 
@@ -162,46 +170,47 @@
 
     <!-- ==================== VIEW 2: 69 ESSAYS (3-LEVEL ACTIVE RECALL + FOCUS MODE) ==================== -->
     <section id="view-essays" class="view">
-      <div class="card toolbar-card">
-        <div class="mode-group" id="essayModuleTabs">
-          <button class="chip active" data-mod="ALL">全部（69）</button>
-          <button class="chip" data-mod="M1">M1 总论（10）</button>
-          <button class="chip" data-mod="M2">M2 魂与力（12）</button>
-          <button class="chip" data-mod="M3">M3 五位一体（27）</button>
-          <button class="chip" data-mod="M4">M4 安全党建（20）</button>
-        </div>
-        <div class="toolbar-right">
-          <select id="essayChapterSelect" class="select"></select>
-          <select id="essayTierSelect" class="select">
-            <option value="ALL">全部重要度</option>
-            <option value="PRIORITY">⚡ 优先复习（未背/模糊）</option>
-            <option value="核心必背">🔥 核心必背（36题）</option>
-            <option value="高频重点">📌 高频重点（20题）</option>
-            <option value="体系掌握">📘 体系掌握（13题）</option>
-          </select>
-          <input type="text" id="essaySearchInput" class="input" placeholder="搜大题关键词..." style="width:155px;" />
-        </div>
-      </div>
-
-      <div class="card toolbar-card" style="padding:10px 16px;">
-        <div class="toolbar-right">
+      <div class="card essay-toolbar-compact">
+        <div class="essay-toolbar-row">
           <div class="recall-switcher" id="essayLayerGroup">
             <button class="recall-btn active" data-layer="ALL">全部 (69)</button>
             <button class="recall-btn" data-layer="atom">🧱 底层原子核 (29)</button>
             <button class="recall-btn" data-layer="composite">🧩 上层拼装题 (40)</button>
           </div>
-          <span class="text-xs muted" style="font-weight:700;">回忆强度：</span>
-          <div class="recall-switcher" id="recallLevelGroup">
-            <button class="recall-btn" data-level="1" title="快捷键 1">① 一级骨架盲背</button>
-            <button class="recall-btn active" data-level="2" title="快捷键 2">② 二级关键词挖空</button>
-            <button class="recall-btn" data-level="3" title="快捷键 3">③ 三级完整踩分句</button>
+          <div class="mode-group" id="essayModuleTabs">
+            <button class="chip active" data-mod="ALL">全书</button>
+            <button class="chip" data-mod="M1">M1总</button>
+            <button class="chip" data-mod="M2">M2魂</button>
+            <button class="chip" data-mod="M3">M3体</button>
+            <button class="chip" data-mod="M4">M4保</button>
           </div>
-          <label class="toggle-label"><input type="checkbox" id="chkShowMindMap" checked /> 思维导图</label>
-          <label class="toggle-label"><input type="checkbox" id="chkFocusMode" /> 🧘 专注单题模式</label>
+          <div class="toolbar-right">
+            <select id="essayChapterSelect" class="select" style="max-width:165px;"></select>
+            <select id="essayTierSelect" class="select">
+              <option value="ALL">全部状态</option>
+              <option value="PRIORITY">⚡ 优先复习（未背/模糊）</option>
+              <option value="核心必背">🔥 核心必背</option>
+              <option value="高频重点">📌 高频重点</option>
+              <option value="体系掌握">📘 体系掌握</option>
+            </select>
+            <input type="text" id="essaySearchInput" class="input" placeholder="搜大题..." style="width:125px;" />
+          </div>
         </div>
-        <div class="toolbar-right">
-          <span class="muted text-xs" id="essayFilterCount">当前显示 69 道题</span>
-          <button class="btn btn-xs btn-soft" id="btnShowTemplate">✍️ 三段式模板</button>
+        <div class="essay-toolbar-row" style="padding-top:8px;border-top:1px solid var(--border);">
+          <div class="toolbar-right">
+            <span class="text-xs muted" style="font-weight:700;">回忆强度：</span>
+            <div class="recall-switcher" id="recallLevelGroup">
+              <button class="recall-btn" data-level="1" title="快捷键 1">① 骨架盲背</button>
+              <button class="recall-btn active" data-level="2" title="快捷键 2">② 关键词挖空</button>
+              <button class="recall-btn" data-level="3" title="快捷键 3">③ 完整踩分句</button>
+            </div>
+            <label class="toggle-label"><input type="checkbox" id="chkShowMindMap" checked /> 思维导图</label>
+            <label class="toggle-label"><input type="checkbox" id="chkFocusMode" /> 🧘 专注单题</label>
+          </div>
+          <div class="toolbar-right">
+            <span class="muted text-xs" id="essayFilterCount">当前显示 69 道大题</span>
+            <button class="btn btn-xs btn-soft" id="btnShowTemplate">✍️ 三段式答题模板</button>
+          </div>
         </div>
       </div>
 

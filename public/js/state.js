@@ -1,13 +1,13 @@
 export const SPRINT_TASKS = [
-  { id: 'd1_map', day: 'Day 1 · 搭骨架', text: '在「交互知识图谱」中通览“总→魂→体→保”与 6 条跨章桥梁，建立全书整体坐标' },
-  { id: 'd1_m1_m2', day: 'Day 1 · 搭骨架', text: '开启专注单题模式 + 三级主动回忆，攻克 M1、M2 核心必背大题（导论–第5章）' },
-  { id: 'd1_mcq1', day: 'Day 1 · 搭骨架', text: '151道必考选择题顺序通刷第 1 轮，睡前清空错题本' },
-  { id: 'd2_m3', day: 'Day 2 · 破核心', text: '集中攻克 M3「五位一体+科教人才」核心必背大题（第6–12章）' },
-  { id: 'd2_m4', day: 'Day 2 · 破核心', text: '攻克 M4「国安/强军/一国两制/外交/自我革命」核心必背大题（第13–17章）' },
-  { id: 'd2_drill', day: 'Day 2 · 破核心', text: '完成「应试实战演练」前 5 套，训练跨章审题拆解与采分点组装' },
-  { id: 'd3_recall', day: 'Day 3 · 稳输出', text: '筛选「优先复习」，用①一级骨架盲背逐题口述 30 秒答题提纲' },
-  { id: 'd3_drill2', day: 'Day 3 · 稳输出', text: '完成剩余 5 套实战演练 + 速览 33 个核心概念双向矩阵' },
-  { id: 'd3_mcq3', day: 'Day 3 · 稳输出', text: '151道选择题乱序模拟（目标 ≥ 95%）+ 考前 1 小时背题速刷清零易混题' },
+  { id: 'd1_map', day: 'Day 1 · 搭骨架', text: '全屏通览「🧱 原子核骨干网（29核）」，看清总→魂→体→保如何相连', actionLabel: '开全屏网', action: { type: 'graph_atoms_fs' } },
+  { id: 'd1_m1_m2', day: 'Day 1 · 搭骨架', text: '专注模式啃透 M1 + M2 的 10 道底层原子核（导论–第5章）', actionLabel: '去啃核', action: { type: 'essays', mod: 'M1', layer: 'atom', focus: true } },
+  { id: 'd1_mcq1', day: 'Day 1 · 搭骨架', text: '151道必考选择题顺序通刷第 1 轮，睡前清空错题本', actionLabel: '刷选择', action: { type: 'mcq', mode: 'seq' } },
+  { id: 'd2_m3', day: 'Day 2 · 破核心', text: '集中攻克 M3「五位一体+科教人才」12 道底层原子核（第6–12章）', actionLabel: '啃M3核', action: { type: 'essays', mod: 'M3', layer: 'atom', focus: true } },
+  { id: 'd2_m4', day: 'Day 2 · 破核心', text: '攻克 M4「安全/强军/统一/外交/自我革命」7 道底层原子核（第13–17章）', actionLabel: '啃M4核', action: { type: 'essays', mod: 'M4', layer: 'atom', focus: true } },
+  { id: 'd2_drill', day: 'Day 2 · 破核心', text: '完成「应试实战演练」前 5 套，练习用原子核拼装大题与材料题', actionLabel: '去演练', action: { type: 'drill' } },
+  { id: 'd3_recall', day: 'Day 3 · 稳输出', text: '速览 40 道「上层拼装题」配方 + 用①骨架盲背口述优先复习题', actionLabel: '看配方', action: { type: 'essays', mod: 'ALL', layer: 'composite', level: 1 } },
+  { id: 'd3_drill2', day: 'Day 3 · 稳输出', text: '完成剩余实战演练 + 速览 33 个核心概念防混淆', actionLabel: '看概念', action: { type: 'concepts' } },
+  { id: 'd3_mcq3', day: 'Day 3 · 稳输出', text: '151道选择题乱序模拟（≥95%）+ 考前 1 小时背题速刷清零错题', actionLabel: '乱序冲刺', action: { type: 'mcq', mode: 'shuffle' } },
 ];
 
 export const MOD_COLORS = {

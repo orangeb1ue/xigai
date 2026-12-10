@@ -1,5 +1,5 @@
 import { $, state, nav, saveProgress, showToast, applyTheme, toggleTheme } from './js/state.js';
-import { renderArchitecture } from './js/graph.js';
+import { renderArchitecture, exitGraphFullscreen } from './js/graph.js';
 import { renderEssays, handleEssayKeydown } from './js/essays.js';
 import { renderDrill } from './js/drill.js';
 import { buildMcqQueue, renderMcq, openSheet, handleMcqKeydown } from './js/mcq.js';
@@ -370,7 +370,11 @@ async function bootstrap() {
   // Global keyboard shortcuts
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      closeTextbookDrawer();
+      if (!$('textbookDrawer').classList.contains('hidden')) {
+        closeTextbookDrawer();
+        return;
+      }
+      if (exitGraphFullscreen()) return;
       $('sheetModal').classList.add('hidden');
       $('shortcutsModal').classList.add('hidden');
       return;

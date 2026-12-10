@@ -765,3 +765,97 @@ kbd {
   border-radius: 10px;
   font-size: 12.5px;
 }
+
+/* ==================== 4-STEP LEARNING JOURNEY & FULLSCREEN GRAPH ==================== */
+.journey-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 14px 0 14px;
+}
+@media (max-width: 860px) { .journey-bar { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 520px) { .journey-bar { grid-template-columns: 1fr; } }
+
+.journey-step {
+  text-align: left;
+  border: 1px solid var(--border);
+  background: var(--card-elev);
+  color: var(--text);
+  border-radius: 11px;
+  padding: 10px 12px;
+  cursor: pointer;
+  transition: all 0.16s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  position: relative;
+}
+.journey-step:hover { border-color: var(--red); transform: translateY(-1px); box-shadow: var(--shadow-sm); }
+.journey-step.current { border-color: var(--red); background: var(--red-soft); }
+.journey-step.done { border-color: var(--green); background: var(--green-soft); }
+.journey-step-num { font-size: 11px; font-weight: 800; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+.journey-step.current .journey-step-num { color: var(--red); }
+.journey-step.done .journey-step-num { color: var(--green); }
+.journey-step-title { font-size: 13.5px; font-weight: 700; }
+.journey-step-sub { font-size: 11.5px; color: var(--muted); }
+
+.task-item-wrap {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  padding: 8px 10px; border: 1px solid var(--border); background: var(--card); border-radius: 9px; font-size: 12.5px;
+}
+.task-item-wrap.done { background: var(--green-soft); border-color: var(--green); }
+.task-item-wrap.done .task-text { text-decoration: line-through; color: var(--green); }
+.task-check-label { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; flex: 1; }
+
+/* Fullscreen Interactive Knowledge Graph */
+.graph-shell.fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: var(--bg);
+  padding: 14px;
+  grid-template-columns: 1fr 370px;
+  gap: 14px;
+  height: 100vh;
+  width: 100vw;
+}
+.graph-shell.fullscreen .graph-canvas-card {
+  min-height: 0;
+  height: 100%;
+}
+.graph-shell.fullscreen .graph-viewport {
+  min-height: 0;
+  height: 100%;
+}
+.graph-shell.fullscreen .graph-inspector {
+  max-height: 100%;
+  height: 100%;
+}
+.graph-shell.inspector-collapsed {
+  grid-template-columns: 1fr !important;
+}
+.graph-shell.inspector-collapsed .graph-inspector {
+  display: none;
+}
+
+.graph-search-input {
+  width: 148px;
+  padding: 4px 9px;
+  font-size: 12px;
+  border-radius: 8px;
+}
+
+/* Cleaner compact essay toolbar */
+.essay-toolbar-compact {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px 16px;
+}
+.essay-toolbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
