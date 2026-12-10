@@ -2129,3 +2129,39 @@ code {
   line-height: 1.75;
   color: var(--text-secondary);
 }
+
+/* Collapsible numbered list inside Core Concept cards (e.g. 十个明确 / 十一个坚持) */
+.concept-detail-box {
+  margin-top: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-subtle, rgba(128, 128, 128, 0.05));
+  padding: 6px 10px;
+}
+.concept-detail-box > summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  user-select: none;
+  list-style: none;
+}
+.concept-detail-box > summary::-webkit-details-marker { display: none; }
+.concept-detail-box > summary::before {
+  content: '▸ ';
+  display: inline-block;
+  transition: transform 0.15s ease;
+}
+.concept-detail-box[open] > summary::before {
+  content: '▾ ';
+}
+.concept-detail-list {
+  margin: 7px 0 2px;
+  padding-left: 18px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text-muted, var(--text));
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}

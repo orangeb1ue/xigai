@@ -14,7 +14,7 @@ export function renderConcepts() {
 
   const items = (state.data.coreConcepts || []).filter((c) => {
     if (!qLower) return true;
-    const haystack = `${c.name || ''}${c.summary || ''}${(c.keywords || []).join('')}`.toLowerCase();
+    const haystack = `${c.name || ''}${c.summary || ''}${(c.keywords || []).join('')}${(c.details || []).join('')}`.toLowerCase();
     return haystack.includes(qLower);
   });
 
@@ -42,6 +42,14 @@ export function renderConcepts() {
         </div>
         <h3>${escHtml(c.name)}</h3>
         <p style="margin-top:5px;">${escHtml(c.summary || '')}</p>
+        ${Array.isArray(c.details) && c.details.length ? `
+          <details class="concept-detail-box">
+            <summary>展开完整清单（${c.details.length} 条）</summary>
+            <ol class="concept-detail-list">
+              ${c.details.map((item) => `<li>${escHtml(item)}</li>`).join('')}
+            </ol>
+          </details>
+        ` : ''}
         ${linkedQIds.length ? `
           <div style="margin-top:9px;display:flex;flex-wrap:wrap;gap:5px;">
             ${linkedQIds.slice(0, 3).map((qid) => {

@@ -6,7 +6,7 @@ export const SPRINT_TASKS = [
   { id: 'd2_m4', day: 'Day 2 · 破核心', text: '攻克 M4「安全/强军/统一/外交/自我革命」7 道底层原子核（第13–17章）', actionLabel: '啃M4核', action: { type: 'essays', mod: 'M4', layer: 'atom', focus: true } },
   { id: 'd2_drill', day: 'Day 2 · 破核心', text: '完成「应试实战演练」前 5 套，练习用原子核拼装大题与材料题', actionLabel: '去演练', action: { type: 'drill' } },
   { id: 'd3_recall', day: 'Day 3 · 稳输出', text: '速览 40 道「上层拼装题」配方 + 用①骨架盲背口述优先复习题', actionLabel: '看配方', action: { type: 'essays', mod: 'ALL', layer: 'composite', level: 1 } },
-  { id: 'd3_drill2', day: 'Day 3 · 稳输出', text: '完成剩余实战演练 + 速览 33 个核心概念防混淆', actionLabel: '看概念', action: { type: 'concepts' } },
+  { id: 'd3_drill2', day: 'Day 3 · 稳输出', text: '完成剩余实战演练 + 速览 52 个核心概念防混淆', actionLabel: '看概念', action: { type: 'concepts' } },
   { id: 'd3_mcq3', day: 'Day 3 · 稳输出', text: '151道选择题乱序模拟（≥95%）+ 考前 1 小时背题速刷清零错题', actionLabel: '乱序冲刺', action: { type: 'mcq', mode: 'shuffle' } },
 ];
 

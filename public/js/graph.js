@@ -2396,7 +2396,7 @@ function updateArchitectureStats() {
       },
       {
         num: 'STEP 4 · 上考场',
-        title: '151 必考选择 + 33 概念',
+        title: `151 必考选择 + ${(state.data.coreConcepts || []).length} 概念`,
         metric: `已刷 ${mcqDone}/${mcqTotal}${mcqDone ? ` · 正确率 ${mcqAcc}%` : ''}`,
         sub: wrongCount > 0 ? `当前错题 ${wrongCount} 道待清零` : '乱序 95%+ 冲刺，考前清零错题',
         done: step4Done,
