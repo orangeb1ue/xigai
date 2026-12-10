@@ -363,6 +363,13 @@ function buildEssayCard(q) {
       </div>
     ` : ''}
 
+    ${q.essayExpansion ? `
+      <details class="evidence-details expansion-details">
+        <summary>论述题高分展开句（默认收起 · 考场扩写参考）</summary>
+        <div class="expansion-body">${escHtml(q.essayExpansion)}</div>
+      </details>
+    ` : ''}
+
     ${q.textbookEvidence?.length ? `
       <details class="evidence-details">
         <summary>教材原文依据（${q.textbookEvidence.map((e) => escHtml(e.pageRef)).join(' / ')}）</summary>

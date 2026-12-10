@@ -2112,3 +2112,20 @@ code {
   .card { padding: 14px; }
   .essay-card { padding: 14px; }
 }
+
+/* ==================== ESSAY EXPANSION (COLLAPSED BY DEFAULT) ==================== */
+.expansion-details {
+  margin-top: 8px;
+  border-left: 3px solid var(--info);
+  background: var(--surface-elev);
+}
+.expansion-details summary {
+  color: var(--info);
+  font-weight: 600;
+}
+.expansion-body {
+  margin-top: 8px;
+  font-size: 13.5px;
+  line-height: 1.75;
+  color: var(--text-secondary);
+}
