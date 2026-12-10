@@ -524,7 +524,12 @@ export function renderInspector(nodeId) {
     state._mcqResetOnSwitch = true;
     nav.switchView('mcq');
   });
-  $('insChRead')?.addEventListener('click', () => nav.jumpToReader(node.id));
+  $('insChRead')?.addEventListener('click', () => nav.openTextbook({
+    chapterId: node.id,
+    pageRef: node.pageRange,
+    excerpt: node.coreThesis,
+    sourceLabel: `${node.fullTitle} · 教材核心原文`,
+  }));
   panel.querySelectorAll('[data-go-q]').forEach((b) => b.addEventListener('click', () => nav.jumpToEssay(b.dataset.goQ)));
   panel.querySelectorAll('[data-go-c]').forEach((b) => b.addEventListener('click', () => nav.jumpToConcept(b.dataset.goC)));
   panel.querySelectorAll('[data-hi-bridge]').forEach((b) => {

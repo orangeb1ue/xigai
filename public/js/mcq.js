@@ -90,7 +90,15 @@ export function renderMcq() {
       ? `✓ 回答正确！（答案：${q.answer}）`
       : `✗ 答错了，已记入错题本。正确答案：${q.answer}. ${ansOpt?.text || ''}`;
     $('mcqFeedbackExcerpt').textContent = `【教材依据 ${q.pageRef}】${q.textbookExcerpt}`;
-    $('btnJumpTextbook').onclick = () => nav.jumpToReader(q.chapterId);
+    $('btnJumpTextbook').textContent = '📖 右侧展开教材原文（高亮）';
+    $('btnJumpTextbook').onclick = () => nav.openTextbook({
+      chunkId: q.chunkId,
+      chapterId: q.chapterId,
+      pageRef: q.pageRef,
+      excerpt: q.textbookExcerpt,
+      keywords: [ansOpt?.text || ''],
+      sourceLabel: `必考选择题 #${q.id} · 教材原文依据`,
+    });
 
     // Bidirectional penetration to linked Essay!
     const linkedEssayIds = (state.data.crossLinks?.mcqToQuestions || {})[q.id] || [];
@@ -108,6 +116,7 @@ export function renderMcq() {
 
   $('btnMcqPrev').disabled = state.mcqCursor <= 0;
   $('btnMcqNext').disabled = state.mcqCursor >= state.mcqQueue.length - 1;
+  if (state.currentView === 'mcq') nav.syncUrl(true);
 }
 
 export function handleMcqAnswer(q, chosen) {

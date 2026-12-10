@@ -5,13 +5,64 @@ import { renderDrill } from './js/drill.js';
 import { buildMcqQueue, renderMcq, openSheet, handleMcqKeydown } from './js/mcq.js';
 import { renderConcepts } from './js/concepts.js';
 import { loadReaderChapter, runGlobalSearch } from './js/reader.js';
+import { openTextbookDrawer, closeTextbookDrawer, toggleDrawerWide } from './js/textbook-drawer.js';
 
-function switchView(viewName) {
+let isRestoringRoute = false;
+
+function buildHash() {
+  const p = new URLSearchParams();
+  p.set('view', state.currentView || 'architecture');
+
+  if (state.currentView === 'essays') {
+    if (state.essayMod && state.essayMod !== 'ALL') p.set('mod', state.essayMod);
+    if (state.essayCh && state.essayCh !== 'ALL') p.set('ch', state.essayCh);
+    if (state.essayTier && state.essayTier !== 'ALL') p.set('tier', state.essayTier);
+    if (state.essayTargetId) p.set('q', state.essayTargetId);
+  } else if (state.currentView === 'drill') {
+    if (state.drillType && state.drillType !== 'ALL') p.set('type', state.drillType);
+    if (state.currentDrillId) p.set('id', state.currentDrillId);
+  } else if (state.currentView === 'mcq') {
+    if (state.mcqMode && state.mcqMode !== 'seq') p.set('mode', state.mcqMode);
+    if (state.mcqChapter && state.mcqChapter !== 'all') p.set('ch', state.mcqChapter);
+    const curId = state.mcqQueue[state.mcqCursor];
+    if (curId != null) p.set('id', String(curId));
+  } else if (state.currentView === 'concepts') {
+    const kw = ($('conceptSearch')?.value || '').trim();
+    if (kw) p.set('q', kw);
+  } else if (state.currentView === 'reader') {
+    const sq = ($('globalSearchInput')?.value || '').trim();
+    const inSearch = !$('searchResultsView')?.classList.contains('hidden');
+    if (inSearch && sq) {
+      p.set('search', sq);
+    } else if (state.currentReaderChapter) {
+      p.set('ch', state.currentReaderChapter);
+    }
+  }
+  return '#' + p.toString();
+}
+
+function syncUrl(replace = false) {
+  if (isRestoringRoute) return;
+  const nextHash = buildHash();
+  if (window.location.hash === nextHash) return;
+  try {
+    if (replace) window.history.replaceState(null, '', nextHash);
+    else window.history.pushState(null, '', nextHash);
+  } catch {
+    window.location.hash = nextHash;
+  }
+}
+
+function activateViewDom(viewName) {
   state.currentView = viewName;
   document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
   document.querySelectorAll('#mainNav .nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === viewName));
   const target = $(`view-${viewName}`);
   if (target) target.classList.add('active');
+}
+
+function switchView(viewName, opts = {}) {
+  activateViewDom(viewName);
 
   if (viewName === 'architecture') renderArchitecture();
   if (viewName === 'essays') renderEssays();
@@ -19,15 +70,73 @@ function switchView(viewName) {
   if (viewName === 'mcq') {
     const reset = Boolean(state._mcqResetOnSwitch);
     state._mcqResetOnSwitch = false;
-    buildMcqQueue(reset);
+    buildMcqQueue(reset, opts.targetMcqId ?? null);
   }
   if (viewName === 'concepts') renderConcepts();
-  if (viewName === 'reader') loadReaderChapter(state.currentReaderChapter);
-  window.scrollTo({ top: 0, behavior: 'instant' });
+  if (viewName === 'reader') loadReaderChapter(state.currentReaderChapter, opts.highlight || '');
+
+  if (!opts.skipHistory) syncUrl(Boolean(opts.replaceHistory));
+  if (!opts.preserveScroll) window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
-// Wire unified 5-way bidirectional navigation bus
-nav.switchView = switchView;
+function applyHashRoute() {
+  if (!state.data) return;
+  const raw = (window.location.hash || '').replace(/^#/, '');
+  if (!raw) {
+    isRestoringRoute = true;
+    switchView('architecture', { skipHistory: true });
+    isRestoringRoute = false;
+    return;
+  }
+
+  const p = new URLSearchParams(raw);
+  const view = p.get('view') || 'architecture';
+  const validViews = new Set(['architecture', 'essays', 'drill', 'mcq', 'concepts', 'reader']);
+  const targetView = validViews.has(view) ? view : 'architecture';
+
+  isRestoringRoute = true;
+  closeTextbookDrawer();
+
+  if (targetView === 'essays') {
+    state.essayMod = p.get('mod') || 'ALL';
+    state.essayCh = p.get('ch') || 'ALL';
+    state.essayTier = p.get('tier') || 'ALL';
+    state.essayTargetId = p.get('q') || null;
+    switchView('essays', { skipHistory: true });
+  } else if (targetView === 'drill') {
+    state.drillType = p.get('type') || 'ALL';
+    if (p.get('id')) state.currentDrillId = p.get('id');
+    switchView('drill', { skipHistory: true });
+  } else if (targetView === 'mcq') {
+    state.mcqMode = p.get('mode') || 'seq';
+    state.mcqChapter = p.get('ch') || 'all';
+    const idParam = p.get('id') ? Number(p.get('id')) : null;
+    switchView('mcq', { skipHistory: true, targetMcqId: idParam });
+  } else if (targetView === 'concepts') {
+    if ($('conceptSearch')) $('conceptSearch').value = p.get('q') || '';
+    switchView('concepts', { skipHistory: true });
+  } else if (targetView === 'reader') {
+    const search = p.get('search');
+    if (search) {
+      activateViewDom('reader');
+      $('globalSearchInput').value = search;
+      runGlobalSearch();
+    } else {
+      state.currentReaderChapter = p.get('ch') || 'ch00';
+      switchView('reader', { skipHistory: true });
+    }
+  } else {
+    switchView('architecture', { skipHistory: true });
+  }
+
+  isRestoringRoute = false;
+}
+
+// Wire unified 5-way bidirectional navigation bus + URL History + Textbook Drawer
+nav.switchView = (v) => switchView(v);
+nav.syncUrl = syncUrl;
+nav.openTextbook = openTextbookDrawer;
+
 nav.jumpToEssay = (qid) => {
   state.essayMod = 'ALL';
   state.essayCh = 'ALL';
@@ -37,6 +146,7 @@ nav.jumpToEssay = (qid) => {
   state.essayTargetId = qid;
   switchView('essays');
 };
+
 nav.jumpToChapterEssays = (chId) => {
   state.essayMod = 'ALL';
   state.essayCh = chId;
@@ -46,34 +156,30 @@ nav.jumpToChapterEssays = (chId) => {
   if ($('essaySearchInput')) $('essaySearchInput').value = '';
   switchView('essays');
 };
+
 nav.jumpToMcq = (mcqId) => {
   state.mcqMode = 'seq';
   state.mcqChapter = 'all';
-  state.currentView = 'mcq';
-  document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
-  document.querySelectorAll('#mainNav .nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === 'mcq'));
-  $('view-mcq').classList.add('active');
-  buildMcqQueue(false, mcqId);
+  switchView('mcq', { targetMcqId: mcqId });
 };
-nav.jumpToReader = (chId) => {
+
+nav.jumpToReader = (chId, highlight = '') => {
   state.currentReaderChapter = chId;
-  switchView('reader');
+  switchView('reader', { highlight });
 };
+
 nav.jumpToSearch = (keyword) => {
-  state.currentView = 'reader';
-  document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
-  document.querySelectorAll('#mainNav .nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === 'reader'));
-  $('view-reader').classList.add('active');
+  activateViewDom('reader');
   $('globalSearchInput').value = keyword;
-  runGlobalSearch();
+  runGlobalSearch().then(() => syncUrl(false));
 };
+
 nav.jumpToConcept = (name) => {
   if ($('conceptSearch')) $('conceptSearch').value = name;
   switchView('concepts');
 };
 
 async function bootstrap() {
-  // Apply saved theme immediately
   const savedTheme = localStorage.getItem('xigai_theme');
   if (savedTheme) applyTheme(savedTheme);
 
@@ -82,16 +188,26 @@ async function bootstrap() {
   state.data = payload;
   state.progress = payload.progress;
 
-  // Restore user preferences
   const prefs = state.progress.preferences || {};
   if (!savedTheme && prefs.theme) applyTheme(prefs.theme);
   if (prefs.recallLevel) state.recallLevel = prefs.recallLevel;
   if (typeof prefs.focusMode === 'boolean') state.focusMode = prefs.focusMode;
 
-  // Top nav & utilities
+  // Top nav & history back/forward
   document.querySelectorAll('#mainNav .nav-btn').forEach((btn) => {
     btn.addEventListener('click', () => switchView(btn.dataset.view));
   });
+  $('btnHistBack').addEventListener('click', () => window.history.back());
+  $('btnHistForward').addEventListener('click', () => window.history.forward());
+  window.addEventListener('popstate', applyHashRoute);
+  window.addEventListener('hashchange', applyHashRoute);
+
+  // Slide-over Textbook Drawer controls
+  $('btnDrawerClose').addEventListener('click', closeTextbookDrawer);
+  $('drawerBackdrop').addEventListener('click', closeTextbookDrawer);
+  $('btnDrawerWide').addEventListener('click', toggleDrawerWide);
+
+  // Theme & shortcuts modal
   $('btnThemeToggle').addEventListener('click', toggleTheme);
   $('btnShortcuts').addEventListener('click', () => $('shortcutsModal').classList.remove('hidden'));
   $('btnCloseShortcuts').addEventListener('click', () => $('shortcutsModal').classList.add('hidden'));
@@ -112,18 +228,36 @@ async function bootstrap() {
     opt.textContent = `${u.fullTitle}（${cnt}题）`;
     eSel.appendChild(opt);
   });
-  eSel.addEventListener('change', () => { state.essayCh = eSel.value; state.focusCursor = 0; renderEssays(); });
+  eSel.addEventListener('change', () => {
+    state.essayCh = eSel.value;
+    state.essayTargetId = null;
+    state.focusCursor = 0;
+    syncUrl(false);
+    renderEssays();
+  });
 
   document.querySelectorAll('#essayModuleTabs .chip').forEach((b) => {
     b.addEventListener('click', () => {
       state.essayMod = b.dataset.mod;
       state.essayCh = 'ALL';
+      state.essayTargetId = null;
       state.focusCursor = 0;
+      syncUrl(false);
       renderEssays();
     });
   });
-  $('essayTierSelect').addEventListener('change', (e) => { state.essayTier = e.target.value; state.focusCursor = 0; renderEssays(); });
-  $('essaySearchInput').addEventListener('input', (e) => { state.essayQuery = e.target.value.trim(); state.focusCursor = 0; renderEssays(); });
+  $('essayTierSelect').addEventListener('change', (e) => {
+    state.essayTier = e.target.value;
+    state.essayTargetId = null;
+    state.focusCursor = 0;
+    syncUrl(false);
+    renderEssays();
+  });
+  $('essaySearchInput').addEventListener('input', (e) => {
+    state.essayQuery = e.target.value.trim();
+    state.focusCursor = 0;
+    renderEssays();
+  });
 
   document.querySelectorAll('#recallLevelGroup .recall-btn').forEach((b) => {
     b.addEventListener('click', () => {
@@ -149,6 +283,7 @@ async function bootstrap() {
   document.querySelectorAll('#drillTypeFilter .chip').forEach((b) => {
     b.addEventListener('click', () => {
       state.drillType = b.dataset.type;
+      syncUrl(false);
       renderDrill();
     });
   });
@@ -165,9 +300,9 @@ async function bootstrap() {
       mSel.appendChild(opt);
     }
   });
-  mSel.addEventListener('change', () => { state.mcqChapter = mSel.value; buildMcqQueue(true); });
+  mSel.addEventListener('change', () => { state.mcqChapter = mSel.value; buildMcqQueue(true); syncUrl(false); });
   document.querySelectorAll('#mcqModes .chip').forEach((b) => {
-    b.addEventListener('click', () => { state.mcqMode = b.dataset.mode; buildMcqQueue(true); });
+    b.addEventListener('click', () => { state.mcqMode = b.dataset.mode; buildMcqQueue(true); syncUrl(false); });
   });
   $('btnMcqPrev').addEventListener('click', () => { if (state.mcqCursor > 0) { clearTimeout(state.autoNextTimer); state.mcqCursor--; renderMcq(); } });
   $('btnMcqNext').addEventListener('click', () => { if (state.mcqCursor < state.mcqQueue.length - 1) { clearTimeout(state.autoNextTimer); state.mcqCursor++; renderMcq(); } });
@@ -186,7 +321,7 @@ async function bootstrap() {
     showToast('已移出错题本');
     if (state.mcqMode === 'wrong') buildMcqQueue(false); else renderMcq();
   });
-  $('btnMcqBackSeq').addEventListener('click', () => { state.mcqMode = 'seq'; state.mcqChapter = 'all'; buildMcqQueue(true); });
+  $('btnMcqBackSeq').addEventListener('click', () => { state.mcqMode = 'seq'; state.mcqChapter = 'all'; buildMcqQueue(true); syncUrl(false); });
   $('btnMcqSheet').addEventListener('click', openSheet);
   $('btnCloseSheet').addEventListener('click', () => $('sheetModal').classList.add('hidden'));
   $('sheetModal').addEventListener('click', (e) => { if (e.target === $('sheetModal')) $('sheetModal').classList.add('hidden'); });
@@ -199,7 +334,7 @@ async function bootstrap() {
   });
 
   // Concepts search
-  $('conceptSearch').addEventListener('input', renderConcepts);
+  $('conceptSearch').addEventListener('input', () => { renderConcepts(); syncUrl(true); });
 
   // Reader TOC & Search
   const tocEl = $('readerToc');
@@ -208,16 +343,21 @@ async function bootstrap() {
     b.className = 'toc-btn';
     b.dataset.id = u.id;
     b.textContent = u.fullTitle;
-    b.addEventListener('click', () => loadReaderChapter(u.id));
+    b.addEventListener('click', () => { loadReaderChapter(u.id); syncUrl(false); });
     tocEl.appendChild(b);
   });
-  $('btnGlobalSearch').addEventListener('click', runGlobalSearch);
-  $('globalSearchInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') runGlobalSearch(); });
-  $('btnClearSearch').addEventListener('click', () => { $('globalSearchInput').value = ''; loadReaderChapter(state.currentReaderChapter); });
+  $('btnGlobalSearch').addEventListener('click', () => runGlobalSearch().then(() => syncUrl(false)));
+  $('globalSearchInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') runGlobalSearch().then(() => syncUrl(false)); });
+  $('btnClearSearch').addEventListener('click', () => {
+    $('globalSearchInput').value = '';
+    loadReaderChapter(state.currentReaderChapter);
+    syncUrl(false);
+  });
 
   // Global keyboard shortcuts
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      closeTextbookDrawer();
       $('sheetModal').classList.add('hidden');
       $('shortcutsModal').classList.add('hidden');
       return;
@@ -238,12 +378,19 @@ async function bootstrap() {
       toggleTheme();
       return;
     }
+    // Pause view shortcuts when drawer is open
+    if (!$('textbookDrawer').classList.contains('hidden')) return;
     handleEssayKeydown(e);
     handleMcqKeydown(e);
   });
 
   buildMcqQueue(true);
-  renderArchitecture();
+  if (window.location.hash) {
+    applyHashRoute();
+  } else {
+    renderArchitecture();
+    syncUrl(true);
+  }
 }
 
 bootstrap();

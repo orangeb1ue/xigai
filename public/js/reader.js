@@ -1,6 +1,6 @@
 import { $, escHtml, state, nav } from './state.js';
 
-export async function loadReaderChapter(chId) {
+export async function loadReaderChapter(chId, highlightTerm = '') {
   state.currentReaderChapter = chId;
   $('searchResultsView').classList.add('hidden');
   $('readerShell').classList.remove('hidden');
@@ -41,9 +41,19 @@ export async function loadReaderChapter(chId) {
   if (u.footnotes?.length) {
     html += `<div class="reader-box"><strong>📚 本章引文脚注（${u.footnotes.length}条）</strong><ul class="text-xs muted">${u.footnotes.map((f) => `<li>[P${f.page}] ${escHtml(f.text)}</li>`).join('')}</ul></div>`;
   }
+  if (highlightTerm && highlightTerm.length >= 2) {
+    const safeH = escHtml(highlightTerm);
+    html = html.split(safeH).join(`<mark class="drawer-hl">${safeH}</mark>`);
+  }
   body.innerHTML = html;
 
   $('btnReaderGoEssays')?.addEventListener('click', () => nav.jumpToChapterEssays(chId));
+  if (highlightTerm) {
+    setTimeout(() => {
+      const m = body.querySelector('.drawer-hl');
+      if (m) m.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 60);
+  }
 }
 
 export async function runGlobalSearch() {
@@ -107,7 +117,10 @@ export async function runGlobalSearch() {
       html += `<div class="reader-box">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
           <div class="q-badges"><span class="pill pill-blue">${escHtml(c.breadcrumb.join(' › '))}</span><span class="pill pill-gray">P${c.pageStart}</span></div>
-          <button class="btn btn-xs btn-ghost" data-sr-ch="${c.chapterId}">读本章正文 →</button>
+          <div style="display:flex;gap:6px;">
+            <button class="page-ref-btn" data-sr-chunk="${c.chunkId}">📖 侧栏高亮上下文</button>
+            <button class="btn btn-xs btn-ghost" data-sr-ch="${c.chapterId}">全屏读本章 →</button>
+          </div>
         </div>
         <p style="margin:0;">${hl(c.text)}</p>
       </div>`;
@@ -119,5 +132,14 @@ export async function runGlobalSearch() {
   box.querySelectorAll('[data-sr-concept]').forEach((b) => b.addEventListener('click', () => nav.jumpToConcept(b.dataset.srConcept)));
   box.querySelectorAll('[data-sr-essay]').forEach((b) => b.addEventListener('click', () => nav.jumpToEssay(b.dataset.srEssay)));
   box.querySelectorAll('[data-sr-mcq]').forEach((b) => b.addEventListener('click', () => nav.jumpToMcq(Number(b.dataset.srMcq))));
-  box.querySelectorAll('[data-sr-ch]').forEach((b) => b.addEventListener('click', () => loadReaderChapter(b.dataset.srCh)));
+  box.querySelectorAll('[data-sr-chunk]').forEach((b) => {
+    b.addEventListener('click', () => nav.openTextbook({
+      chunkId: b.dataset.srChunk,
+      keywords: [q],
+      sourceLabel: `检索“${q}” · 教材上下文`,
+    }));
+  });
+  box.querySelectorAll('[data-sr-ch]').forEach((b) => b.addEventListener('click', () => {
+    nav.jumpToReader(b.dataset.srCh, q);
+  }));
 }

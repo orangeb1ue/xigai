@@ -47,13 +47,21 @@ export function renderConcepts() {
       <div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--border);">
         <button class="btn btn-xs btn-soft btn-c-essay">本章大题</button>
         ${linkedMIds.length ? `<button class="btn btn-xs btn-blue btn-c-mcq">关联选择 (${linkedMIds.length})</button>` : ''}
-        <button class="btn btn-xs btn-ghost btn-c-search" style="margin-left:auto;">查教材原文 →</button>
+        <button class="btn btn-xs btn-amber btn-c-drawer" title="右侧展开教材大段原文并高亮">📖 侧栏原文</button>
+        <button class="btn btn-xs btn-ghost btn-c-search" style="margin-left:auto;">全书检索 →</button>
       </div>
     `;
 
     card.querySelectorAll('[data-c-q]').forEach((b) => b.addEventListener('click', () => nav.jumpToEssay(b.dataset.cQ)));
     card.querySelector('.btn-c-essay').addEventListener('click', () => nav.jumpToChapterEssays(c.primaryChapterId));
     card.querySelector('.btn-c-mcq')?.addEventListener('click', () => nav.jumpToMcq(linkedMIds[0]));
+    card.querySelector('.btn-c-drawer').addEventListener('click', () => nav.openTextbook({
+      chunkId: (c.primaryChunkIds || [])[0],
+      chapterId: c.primaryChapterId,
+      excerpt: c.summary,
+      keywords: [c.name, ...(c.keywords || [])],
+      sourceLabel: `核心概念「${c.name}」· 教材原文`,
+    }));
     card.querySelector('.btn-c-search').addEventListener('click', () => nav.jumpToSearch(c.keywords?.[0] || c.name));
     grid.appendChild(card);
   });

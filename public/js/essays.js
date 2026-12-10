@@ -179,9 +179,12 @@ function buildEssayCard(q) {
     ${q.textbookEvidence?.length ? `
       <details class="evidence-details">
         <summary>📖 教材原文依据（${q.textbookEvidence.map((e) => e.pageRef).join(' / ')}）</summary>
-        ${q.textbookEvidence.map((e) => `
+        ${q.textbookEvidence.map((e, idx) => `
           <div class="evidence-item">
-            <div style="font-weight:600;margin-bottom:3px;">${escHtml(e.breadcrumb)} · ${escHtml(e.pageRef)}</div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+              <span style="font-weight:600;">${escHtml(e.breadcrumb)} · ${escHtml(e.pageRef)}</span>
+              <button class="page-ref-btn" data-ev-idx="${idx}">📖 右侧展开大段原文并高亮</button>
+            </div>
             <div>${escHtml(e.excerpt)}</div>
           </div>
         `).join('')}
@@ -193,7 +196,7 @@ function buildEssayCard(q) {
       <button class="btn btn-xs ${status === 'unstarted' ? 'btn-dark' : 'btn-ghost'}" data-st="unstarted">未背 (J)</button>
       <button class="btn btn-xs ${status === 'fuzzy' ? 'btn-amber' : 'btn-ghost'}" data-st="fuzzy">模糊 (K)</button>
       <button class="btn btn-xs ${status === 'mastered' ? 'btn-green' : 'btn-ghost'}" data-st="mastered">✓ 已稳握 (L)</button>
-      <button class="btn btn-xs btn-ghost btn-read-ch" style="margin-left:auto;">读本章原文 →</button>
+      <button class="btn btn-xs btn-ghost btn-read-ch" style="margin-left:auto;">📖 右侧对照教材原文</button>
     </div>
   `;
 
@@ -248,7 +251,35 @@ function buildEssayCard(q) {
   card.querySelectorAll('[data-jump-q]').forEach((b) => b.addEventListener('click', () => nav.jumpToEssay(b.dataset.jumpQ)));
   card.querySelectorAll('[data-jump-c]').forEach((b) => b.addEventListener('click', () => nav.jumpToConcept(b.dataset.jumpC)));
   card.querySelectorAll('[data-jump-mcq]').forEach((b) => b.addEventListener('click', () => nav.jumpToMcq(Number(b.dataset.jumpMcq))));
-  card.querySelector('.btn-read-ch').addEventListener('click', () => nav.jumpToReader(q.chapterId));
+  card.querySelectorAll('[data-ev-idx]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const ev = (q.textbookEvidence || [])[Number(b.dataset.evIdx)];
+      if (!ev) return;
+      const clozeKws = [];
+      q.answerPoints.forEach((p) => { for (const m of p.matchAll(/\{\{(.+?)\}\}/g)) clozeKws.push(m[1]); });
+      nav.openTextbook({
+        chunkId: ev.chunkId,
+        chapterId: q.chapterId,
+        pageRef: ev.pageRef,
+        excerpt: ev.excerpt,
+        keywords: clozeKws.slice(0, 6),
+        sourceLabel: `${q.chapterTitle}大题 · 教材原文依据`,
+      });
+    });
+  });
+  card.querySelector('.btn-read-ch').addEventListener('click', () => {
+    const firstEv = (q.textbookEvidence || [])[0];
+    const clozeKws = [];
+    q.answerPoints.forEach((p) => { for (const m of p.matchAll(/\{\{(.+?)\}\}/g)) clozeKws.push(m[1]); });
+    nav.openTextbook({
+      chunkId: firstEv?.chunkId,
+      chapterId: q.chapterId,
+      pageRef: firstEv?.pageRef || '',
+      excerpt: firstEv?.excerpt || '',
+      keywords: clozeKws.slice(0, 6),
+      sourceLabel: `${q.chapterTitle} · 教材原文对照`,
+    });
+  });
 
   return card;
 }

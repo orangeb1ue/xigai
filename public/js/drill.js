@@ -51,6 +51,7 @@ export function renderDrill() {
     btn.addEventListener('click', () => {
       state.currentDrillId = d.id;
       resetDrillState(d);
+      nav.syncUrl(false);
       renderDrill();
     });
     sidebar.appendChild(btn);
@@ -143,11 +144,11 @@ export function renderDrill() {
           if (p.correct && isSel) {
             cls += ' res-hit';
             badge = '✓';
-            extra = `<div class="text-xs" style="color:var(--green);margin-top:4px;">命中采分点 · ${escHtml(p.chapter)} ${escHtml(p.pageRef)}</div>`;
+            extra = `<div class="text-xs" style="color:var(--green);margin-top:5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span>命中采分点</span><button class="page-ref-btn" data-drill-ref="${p.id}">📖 ${escHtml(p.chapter)} ${escHtml(p.pageRef)} 展开原文</button></div>`;
           } else if (p.correct && !isSel) {
             cls += ' res-miss';
             badge = '△';
-            extra = `<div class="text-xs" style="color:var(--amber);margin-top:4px;">漏选必背采分点 · ${escHtml(p.chapter)} ${escHtml(p.pageRef)}</div>`;
+            extra = `<div class="text-xs" style="color:var(--amber);margin-top:5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span>漏选必背采分点</span><button class="page-ref-btn" data-drill-ref="${p.id}">📖 ${escHtml(p.chapter)} ${escHtml(p.pageRef)} 展开原文</button></div>`;
           } else if (!p.correct && isSel) {
             cls += ' res-wrong';
             badge = '✗';
@@ -241,6 +242,20 @@ export function renderDrill() {
     });
     main.querySelectorAll('[data-drill-q]').forEach((b) => {
       b.addEventListener('click', () => nav.jumpToEssay(b.dataset.drillQ));
+    });
+    main.querySelectorAll('[data-drill-ref]').forEach((b) => {
+      b.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const pt = pointMap.get(b.dataset.drillRef);
+        if (!pt) return;
+        const tocMatch = state.data.syllabusToc.find((u) => u.label === pt.chapter);
+        nav.openTextbook({
+          chapterId: tocMatch?.id || drill.targetChapters[0],
+          pageRef: pt.pageRef,
+          excerpt: pt.text,
+          sourceLabel: `实战演练采分依据 · ${pt.chapter} ${pt.pageRef}`,
+        });
+      });
     });
   }
 }

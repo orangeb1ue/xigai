@@ -27,7 +27,11 @@
           <button class="nav-btn" data-view="reader">📖 教材检索</button>
         </nav>
         <div class="util-btns">
-          <button class="icon-btn" id="btnThemeToggle" title="切换深/浅色护眼模式">🌙</button>
+          <div class="history-nav">
+            <button class="hist-btn" id="btnHistBack" title="后退到上一浏览位置 (浏览器后退)">←</button>
+            <button class="hist-btn" id="btnHistForward" title="前进到下一浏览位置 (浏览器前进)">→</button>
+          </div>
+          <button class="icon-btn" id="btnThemeToggle" title="切换深/浅色护眼模式 (T)">🌙</button>
           <button class="icon-btn" id="btnShortcuts" title="键盘快捷键说明 (?)">⌨️</button>
         </div>
       </div>
@@ -368,6 +372,23 @@
       </div>
     </div>
   </div>
+
+    <!-- Global Slide-Over Textbook Evidence Drawer -->
+  <div id="drawerBackdrop" class="drawer-backdrop hidden"></div>
+  <aside id="textbookDrawer" class="textbook-drawer hidden" aria-label="教材原文关联窗口">
+    <div class="drawer-head">
+      <div class="drawer-head-top">
+        <h3 id="drawerTitle">📖 教材原文关联上下文</h3>
+        <div style="display:flex;gap:5px;align-items:center;">
+          <button class="btn btn-xs btn-ghost" id="btnDrawerWide" title="切换宽窄栏">⤢ 宽栏</button>
+          <button class="btn btn-xs btn-soft" id="btnDrawerOpenFull">全书阅读器打开 →</button>
+          <button class="btn btn-xs btn-ghost" id="btnDrawerClose" title="关闭 (Esc)">✕</button>
+        </div>
+      </div>
+      <div id="drawerMeta" class="q-badges"></div>
+    </div>
+    <div id="drawerBody" class="drawer-body"></div>
+  </aside>
 
   <div id="toast" class="toast hidden"></div>
   <script type="module" src="/app.js"></script>

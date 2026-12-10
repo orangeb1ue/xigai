@@ -26,6 +26,7 @@ const crossLinks = readJson('cross_links.json');
 const examDrills = readJson('exam_drills.json');
 
 const kbById = new Map(knowledgeBase.map((u) => [u.id, u]));
+const chunkIndexById = new Map(searchChunks.map((c, idx) => [c.chunkId, idx]));
 
 function readProgress() {
   try {
@@ -176,6 +177,16 @@ const server = http.createServer((req, res) => {
     const unit = kbById.get(id);
     if (!unit) return sendJson(res, 404, { error: 'Chapter not found' });
     return sendJson(res, 200, unit);
+  }
+
+  if (req.method === 'GET' && pathname.startsWith('/api/chunk/')) {
+    const chunkId = decodeURIComponent(pathname.replace('/api/chunk/', '').trim());
+    const idx = chunkIndexById.get(chunkId);
+    if (idx === undefined) return sendJson(res, 404, { error: 'Chunk not found' });
+    const chunk = searchChunks[idx];
+    const prevChunk = idx > 0 && searchChunks[idx - 1].chapterId === chunk.chapterId ? searchChunks[idx - 1] : null;
+    const nextChunk = idx < searchChunks.length - 1 && searchChunks[idx + 1].chapterId === chunk.chapterId ? searchChunks[idx + 1] : null;
+    return sendJson(res, 200, { chunk, prevChunk, nextChunk });
   }
 
   if (req.method === 'GET' && pathname === '/api/search') {

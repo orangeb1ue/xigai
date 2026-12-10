@@ -108,4 +108,6 @@ export const nav = {
   jumpToReader: () => {},
   jumpToSearch: () => {},
   jumpToConcept: () => {},
+  openTextbook: () => {},
+  syncUrl: () => {},
 };
