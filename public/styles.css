@@ -850,7 +850,7 @@ button, input, select, textarea { font-family: inherit; }
   user-select: none;
 }
 .graph-viewport:active { cursor: grabbing; }
-.graph-viewport svg { width: 100%; height: 100%; display: block; }
+.graph-viewport > svg#knowledgeGraphSvg { width: 100%; height: 100%; display: block; }
 
 .graph-float-tools {
   position: absolute;
