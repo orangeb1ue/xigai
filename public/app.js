@@ -9,6 +9,10 @@ import { openTextbookDrawer, closeTextbookDrawer, toggleDrawerWide } from './js/
 
 let isRestoringRoute = false;
 
+function syncEssaysFocusClass() {
+  $('view-essays')?.classList.toggle('essays-focus-active', Boolean(state.focusMode));
+}
+
 function buildHash() {
   const p = new URLSearchParams();
   p.set('view', state.currentView || 'architecture');
@@ -66,7 +70,10 @@ function switchView(viewName, opts = {}) {
   activateViewDom(viewName);
 
   if (viewName === 'architecture') renderArchitecture();
-  if (viewName === 'essays') renderEssays();
+  if (viewName === 'essays') {
+    syncEssaysFocusClass();
+    renderEssays();
+  }
   if (viewName === 'drill') renderDrill();
   if (viewName === 'mcq') {
     const reset = Boolean(state._mcqResetOnSwitch);
@@ -121,7 +128,7 @@ function applyHashRoute() {
     const search = p.get('search');
     if (search) {
       activateViewDom('reader');
-      $('globalSearchInput').value = search;
+      if ($('globalSearchInput')) $('globalSearchInput').value = search;
       runGlobalSearch();
     } else {
       state.currentReaderChapter = p.get('ch') || 'ch00';
@@ -173,7 +180,7 @@ nav.jumpToReader = (chId, highlight = '') => {
 
 nav.jumpToSearch = (keyword) => {
   activateViewDom('reader');
-  $('globalSearchInput').value = keyword;
+  if ($('globalSearchInput')) $('globalSearchInput').value = keyword;
   runGlobalSearch().then(() => syncUrl(false));
 };
 
@@ -195,49 +202,51 @@ async function bootstrap() {
   if (!savedTheme && prefs.theme) applyTheme(prefs.theme);
   if (prefs.recallLevel) state.recallLevel = prefs.recallLevel;
   if (typeof prefs.focusMode === 'boolean') state.focusMode = prefs.focusMode;
+  syncEssaysFocusClass();
 
-  // Top nav & history back/forward
+  // Top nav & browser history routing
   document.querySelectorAll('#mainNav .nav-btn').forEach((btn) => {
     btn.addEventListener('click', () => switchView(btn.dataset.view));
   });
-  $('btnHistBack').addEventListener('click', () => window.history.back());
-  $('btnHistForward').addEventListener('click', () => window.history.forward());
   window.addEventListener('popstate', applyHashRoute);
   window.addEventListener('hashchange', applyHashRoute);
 
   // Slide-over Textbook Drawer controls
-  $('btnDrawerClose').addEventListener('click', closeTextbookDrawer);
-  $('drawerBackdrop').addEventListener('click', closeTextbookDrawer);
-  $('btnDrawerWide').addEventListener('click', toggleDrawerWide);
+  $('btnDrawerClose')?.addEventListener('click', closeTextbookDrawer);
+  $('drawerBackdrop')?.addEventListener('click', closeTextbookDrawer);
+  $('btnDrawerWide')?.addEventListener('click', toggleDrawerWide);
 
   // Theme & shortcuts modal
-  $('btnThemeToggle').addEventListener('click', toggleTheme);
-  $('btnShortcuts').addEventListener('click', () => $('shortcutsModal').classList.remove('hidden'));
-  $('btnCloseShortcuts').addEventListener('click', () => $('shortcutsModal').classList.add('hidden'));
-  $('shortcutsModal').addEventListener('click', (e) => {
-    if (e.target === $('shortcutsModal')) $('shortcutsModal').classList.add('hidden');
+  $('btnThemeToggle')?.addEventListener('click', toggleTheme);
+  $('btnShortcuts')?.addEventListener('click', () => $('shortcutsModal')?.classList.remove('hidden'));
+  $('btnCloseShortcuts')?.addEventListener('click', () => $('shortcutsModal')?.classList.add('hidden'));
+  $('shortcutsModal')?.addEventListener('click', (e) => {
+    if (e.target === $('shortcutsModal')) $('shortcutsModal')?.classList.add('hidden');
   });
 
-  // Architecture drawer
-  $('btnToggleSprintPlan').addEventListener('click', () => $('sprintDrawer').classList.toggle('hidden'));
+  // Architecture sprint drawer & fullscreen exit button fallback
+  $('btnToggleSprintPlan')?.addEventListener('click', () => $('sprintDrawer')?.classList.toggle('hidden'));
+  $('btnExitFullscreenTop')?.addEventListener('click', () => exitGraphFullscreen());
 
   // Essays filters & 3-level active recall controls
   const eSel = $('essayChapterSelect');
-  eSel.innerHTML = `<option value="ALL">全部章节（18单元）</option>`;
-  state.data.syllabusToc.filter((u) => u.id !== 'ch18' && u.id !== 'ch19').forEach((u) => {
-    const cnt = state.data.textbookReviewBank.questions.filter((q) => q.chapterId === u.id).length;
-    const opt = document.createElement('option');
-    opt.value = u.id;
-    opt.textContent = `${u.fullTitle}（${cnt}题）`;
-    eSel.appendChild(opt);
-  });
-  eSel.addEventListener('change', () => {
-    state.essayCh = eSel.value;
-    state.essayTargetId = null;
-    state.focusCursor = 0;
-    syncUrl(false);
-    renderEssays();
-  });
+  if (eSel) {
+    eSel.innerHTML = `<option value="ALL">全部章节（18单元）</option>`;
+    state.data.syllabusToc.filter((u) => u.id !== 'ch18' && u.id !== 'ch19').forEach((u) => {
+      const cnt = state.data.textbookReviewBank.questions.filter((q) => q.chapterId === u.id).length;
+      const opt = document.createElement('option');
+      opt.value = u.id;
+      opt.textContent = `${u.fullTitle}（${cnt}题）`;
+      eSel.appendChild(opt);
+    });
+    eSel.addEventListener('change', () => {
+      state.essayCh = eSel.value;
+      state.essayTargetId = null;
+      state.focusCursor = 0;
+      syncUrl(false);
+      renderEssays();
+    });
+  }
 
   document.querySelectorAll('#essayModuleTabs .chip').forEach((b) => {
     b.addEventListener('click', () => {
@@ -249,14 +258,14 @@ async function bootstrap() {
       renderEssays();
     });
   });
-  $('essayTierSelect').addEventListener('change', (e) => {
+  $('essayTierSelect')?.addEventListener('change', (e) => {
     state.essayTier = e.target.value;
     state.essayTargetId = null;
     state.focusCursor = 0;
     syncUrl(false);
     renderEssays();
   });
-  $('essaySearchInput').addEventListener('input', (e) => {
+  $('essaySearchInput')?.addEventListener('input', (e) => {
     state.essayQuery = e.target.value.trim();
     state.focusCursor = 0;
     renderEssays();
@@ -281,16 +290,17 @@ async function bootstrap() {
       renderEssays();
     });
   });
-  $('chkShowMindMap').addEventListener('change', (e) => { state.showMindMap = e.target.checked; renderEssays(); });
-  $('chkFocusMode').addEventListener('change', (e) => {
+  $('chkShowMindMap')?.addEventListener('change', (e) => { state.showMindMap = e.target.checked; renderEssays(); });
+  $('chkFocusMode')?.addEventListener('change', (e) => {
     state.focusMode = e.target.checked;
     state.progress.preferences = state.progress.preferences || {};
     state.progress.preferences.focusMode = state.focusMode;
+    syncEssaysFocusClass();
     saveProgress();
     renderEssays();
   });
-  $('btnShowTemplate').addEventListener('click', () => $('essayTemplateBox').classList.toggle('hidden'));
-  $('btnHideTemplate').addEventListener('click', () => $('essayTemplateBox').classList.add('hidden'));
+  $('btnShowTemplate')?.addEventListener('click', () => $('essayTemplateBox')?.classList.toggle('hidden'));
+  $('btnHideTemplate')?.addEventListener('click', () => $('essayTemplateBox')?.classList.add('hidden'));
 
   // Exam Drill filter
   document.querySelectorAll('#drillTypeFilter .chip').forEach((b) => {
@@ -303,23 +313,25 @@ async function bootstrap() {
 
   // MCQ controls
   const mSel = $('mcqChapterFilter');
-  mSel.innerHTML = `<option value="all">全部章节（151题）</option>`;
-  const dist = state.data.mcqBank.chapterDistribution || {};
-  state.data.syllabusToc.forEach((u) => {
-    if (dist[u.id]) {
-      const opt = document.createElement('option');
-      opt.value = u.id;
-      opt.textContent = `${u.fullTitle}（${dist[u.id]}题）`;
-      mSel.appendChild(opt);
-    }
-  });
-  mSel.addEventListener('change', () => { state.mcqChapter = mSel.value; buildMcqQueue(true); syncUrl(false); });
+  if (mSel) {
+    mSel.innerHTML = `<option value="all">全部章节（151题）</option>`;
+    const dist = state.data.mcqBank.chapterDistribution || {};
+    state.data.syllabusToc.forEach((u) => {
+      if (dist[u.id]) {
+        const opt = document.createElement('option');
+        opt.value = u.id;
+        opt.textContent = `${u.fullTitle}（${dist[u.id]}题）`;
+        mSel.appendChild(opt);
+      }
+    });
+    mSel.addEventListener('change', () => { state.mcqChapter = mSel.value; buildMcqQueue(true); syncUrl(false); });
+  }
   document.querySelectorAll('#mcqModes .chip').forEach((b) => {
     b.addEventListener('click', () => { state.mcqMode = b.dataset.mode; buildMcqQueue(true); syncUrl(false); });
   });
-  $('btnMcqPrev').addEventListener('click', () => { if (state.mcqCursor > 0) { clearTimeout(state.autoNextTimer); state.mcqCursor--; renderMcq(); } });
-  $('btnMcqNext').addEventListener('click', () => { if (state.mcqCursor < state.mcqQueue.length - 1) { clearTimeout(state.autoNextTimer); state.mcqCursor++; renderMcq(); } });
-  $('btnMcqStar').addEventListener('click', () => {
+  $('btnMcqPrev')?.addEventListener('click', () => { if (state.mcqCursor > 0) { clearTimeout(state.autoNextTimer); state.mcqCursor--; renderMcq(); } });
+  $('btnMcqNext')?.addEventListener('click', () => { if (state.mcqCursor < state.mcqQueue.length - 1) { clearTimeout(state.autoNextTimer); state.mcqCursor++; renderMcq(); } });
+  $('btnMcqStar')?.addEventListener('click', () => {
     const id = state.mcqQueue[state.mcqCursor];
     const i = state.progress.mcq.starIds.indexOf(id);
     if (i >= 0) { state.progress.mcq.starIds.splice(i, 1); showToast('已取消收藏'); }
@@ -327,18 +339,18 @@ async function bootstrap() {
     saveProgress();
     renderMcq();
   });
-  $('btnMcqRmWrong').addEventListener('click', () => {
+  $('btnMcqRmWrong')?.addEventListener('click', () => {
     const id = state.mcqQueue[state.mcqCursor];
     state.progress.mcq.wrongIds = state.progress.mcq.wrongIds.filter((x) => x !== id);
     saveProgress();
     showToast('已移出错题本');
     if (state.mcqMode === 'wrong') buildMcqQueue(false); else renderMcq();
   });
-  $('btnMcqBackSeq').addEventListener('click', () => { state.mcqMode = 'seq'; state.mcqChapter = 'all'; buildMcqQueue(true); syncUrl(false); });
-  $('btnMcqSheet').addEventListener('click', openSheet);
-  $('btnCloseSheet').addEventListener('click', () => $('sheetModal').classList.add('hidden'));
-  $('sheetModal').addEventListener('click', (e) => { if (e.target === $('sheetModal')) $('sheetModal').classList.add('hidden'); });
-  $('btnMcqNewRound').addEventListener('click', () => {
+  $('btnMcqBackSeq')?.addEventListener('click', () => { state.mcqMode = 'seq'; state.mcqChapter = 'all'; buildMcqQueue(true); syncUrl(false); });
+  $('btnMcqSheet')?.addEventListener('click', openSheet);
+  $('btnCloseSheet')?.addEventListener('click', () => $('sheetModal')?.classList.add('hidden'));
+  $('sheetModal')?.addEventListener('click', (e) => { if (e.target === $('sheetModal')) $('sheetModal')?.classList.add('hidden'); });
+  $('btnMcqNewRound')?.addEventListener('click', () => {
     state.progress.mcq.round = (state.progress.mcq.round || 1) + 1;
     state.progress.mcq.answered = {};
     saveProgress();
@@ -347,22 +359,24 @@ async function bootstrap() {
   });
 
   // Concepts search
-  $('conceptSearch').addEventListener('input', () => { renderConcepts(); syncUrl(true); });
+  $('conceptSearch')?.addEventListener('input', () => { renderConcepts(); syncUrl(true); });
 
   // Reader TOC & Search
   const tocEl = $('readerToc');
-  state.data.syllabusToc.forEach((u) => {
-    const b = document.createElement('button');
-    b.className = 'toc-btn';
-    b.dataset.id = u.id;
-    b.textContent = u.fullTitle;
-    b.addEventListener('click', () => { loadReaderChapter(u.id); syncUrl(false); });
-    tocEl.appendChild(b);
-  });
-  $('btnGlobalSearch').addEventListener('click', () => runGlobalSearch().then(() => syncUrl(false)));
-  $('globalSearchInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') runGlobalSearch().then(() => syncUrl(false)); });
-  $('btnClearSearch').addEventListener('click', () => {
-    $('globalSearchInput').value = '';
+  if (tocEl) {
+    state.data.syllabusToc.forEach((u) => {
+      const b = document.createElement('button');
+      b.className = 'toc-btn';
+      b.dataset.id = u.id;
+      b.textContent = u.fullTitle;
+      b.addEventListener('click', () => { loadReaderChapter(u.id); syncUrl(false); });
+      tocEl.appendChild(b);
+    });
+  }
+  $('btnGlobalSearch')?.addEventListener('click', () => runGlobalSearch().then(() => syncUrl(false)));
+  $('globalSearchInput')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') runGlobalSearch().then(() => syncUrl(false)); });
+  $('btnClearSearch')?.addEventListener('click', () => {
+    if ($('globalSearchInput')) $('globalSearchInput').value = '';
     loadReaderChapter(state.currentReaderChapter);
     syncUrl(false);
   });
@@ -370,13 +384,13 @@ async function bootstrap() {
   // Global keyboard shortcuts
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      if (!$('textbookDrawer').classList.contains('hidden')) {
+      if (!$('textbookDrawer')?.classList.contains('hidden')) {
         closeTextbookDrawer();
         return;
       }
       if (exitGraphFullscreen()) return;
-      $('sheetModal').classList.add('hidden');
-      $('shortcutsModal').classList.add('hidden');
+      $('sheetModal')?.classList.add('hidden');
+      $('shortcutsModal')?.classList.add('hidden');
       return;
     }
     const inInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
@@ -388,7 +402,7 @@ async function bootstrap() {
     }
     if (!inInput && e.key === '?') {
       e.preventDefault();
-      $('shortcutsModal').classList.toggle('hidden');
+      $('shortcutsModal')?.classList.toggle('hidden');
       return;
     }
     if (!inInput && e.key.toLowerCase() === 't' && !e.ctrlKey && !e.metaKey) {
@@ -396,7 +410,7 @@ async function bootstrap() {
       return;
     }
     // Pause view shortcuts when drawer is open
-    if (!$('textbookDrawer').classList.contains('hidden')) return;
+    if (!$('textbookDrawer')?.classList.contains('hidden')) return;
     handleEssayKeydown(e);
     handleMcqKeydown(e);
   });

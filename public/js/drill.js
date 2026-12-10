@@ -5,6 +5,8 @@ let selectedPoints = new Set();
 let submitted = false;
 let currentOrder = [];
 
+const CHECK_SVG = '<svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.2 6.2 4.8 8.8 9.8 3.4"/></svg>';
+
 function shuffleIds(pool) {
   const arr = pool.map((p) => p.id);
   for (let i = arr.length - 1; i > 0; i--) {
@@ -19,6 +21,49 @@ function resetDrillState(drill) {
   selectedPoints = new Set();
   submitted = false;
   currentOrder = shuffleIds(drill.pointPool);
+}
+
+function renderCheckIndicator(isSel) {
+  const baseStyle = [
+    'width:18px',
+    'height:18px',
+    'border-radius:5px',
+    'display:inline-flex',
+    'align-items:center',
+    'justify-content:center',
+    'flex-shrink:0',
+    'margin-top:2px',
+    'transition:background-color 0.14s,border-color 0.14s,color 0.14s',
+  ].join(';');
+  const stateStyle = isSel
+    ? 'background:var(--info);border:1.5px solid var(--info);color:#FFFEFC;'
+    : 'background:var(--surface);border:1.5px solid var(--border-strong);color:transparent;';
+  return `<span class="drill-check-box" aria-hidden="true" style="${baseStyle};${stateStyle}">${isSel ? CHECK_SVG : ''}</span>`;
+}
+
+function renderResultBadge(symbol, colorVar, bgVar) {
+  const style = [
+    'width:20px',
+    'height:20px',
+    'border-radius:6px',
+    'display:inline-flex',
+    'align-items:center',
+    'justify-content:center',
+    'flex-shrink:0',
+    'margin-top:1px',
+    'font-size:12px',
+    'font-weight:800',
+    `color:${colorVar}`,
+    `background:${bgVar}`,
+  ].join(';');
+  return `<span aria-hidden="true" style="${style}">${symbol}</span>`;
+}
+
+function updateSelectionSummary() {
+  const el = $('drillSelectionSummary');
+  if (el) {
+    el.textContent = `已选板块 ${selectedMods.size} 个 · 已勾选采分点 ${selectedPoints.size} 条`;
+  }
 }
 
 export function renderDrill() {
@@ -85,23 +130,25 @@ export function renderDrill() {
 
     scoreHtml = `
       <div class="drill-result-panel">
-        <div class="card-head" style="margin-bottom:8px;">
-          <div>
+        <div class="card-head" style="margin-bottom:10px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <span class="pill ${totalScore >= 80 ? 'pill-green' : totalScore >= 60 ? 'pill-amber' : 'pill-red'}">实战评分：${totalScore} 分</span>
-            <strong style="margin-left:8px;font-size:14px;">命中采分点 ${hits}/${truePoints.length} · 误选干扰项 ${falseAlarms} 个</strong>
+            <strong style="font-size:14px;">命中采分点 ${hits}/${truePoints.length} · 误选干扰项 ${falseAlarms} 个</strong>
           </div>
-          <div style="display:flex;gap:6px;">
-            <button class="btn btn-xs btn-ghost" id="btnRetryDrill">重新演练本题</button>
-            <button class="btn btn-xs btn-primary" id="btnNextDrill">下一套实战题 →</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-xs btn-secondary" id="btnRetryDrill">重新演练本题</button>
+            <button type="button" class="btn btn-xs btn-primary" id="btnNextDrill">下一套实战题 →</button>
           </div>
         </div>
-        <div style="background:var(--amber-soft);border:1px dashed var(--amber);border-radius:9px;padding:10px 12px;font-size:13px;margin-bottom:10px;">
-          <strong>🚀 跨章拔高升华模板：</strong>${escHtml(drill.crossChapterElevation)}
+        <div style="background:var(--warn-soft);border:1px solid color-mix(in srgb, var(--warn) 26%, transparent);border-left:3px solid var(--warn);border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.65;margin-bottom:10px;">
+          <strong>跨章拔高升华模板：</strong>${escHtml(drill.crossChapterElevation)}
         </div>
-        <div class="cross-row">
-          <span class="cross-label">🧠 补弱直达</span>
-          ${linkedQs.map((q) => `<button class="ch-link-pill" data-drill-q="${q.id}">[${escHtml(q.chapterTitle)}] ${escHtml(q.question.slice(0, 18))}…</button>`).join('')}
-        </div>
+        ${linkedQs.length ? `
+          <div class="cross-row">
+            <span class="cross-label">补弱直达</span>
+            ${linkedQs.map((q) => `<button type="button" class="ch-link-pill" data-drill-q="${q.id}">[${escHtml(q.chapterTitle)}] ${escHtml(q.question.slice(0, 18))}…</button>`).join('')}
+          </div>
+        ` : ''}
       </div>
     `;
   }
@@ -112,9 +159,9 @@ export function renderDrill() {
       <span class="pill pill-amber">${escHtml(drill.difficulty)}</span>
       <span class="pill pill-gray">涉及 ${drill.targetChapters.length} 个章节</span>
     </div>
-    <h2 style="margin:0 0 8px;font-size:18px;">${escHtml(drill.title)}</h2>
-    ${drill.material ? `<div class="drill-material-box">${escHtml(drill.material)}</div>` : ''}
-    <p style="margin:0 0 12px;font-size:14.5px;font-weight:600;">${escHtml(drill.prompt)}</p>
+    <h2 style="margin:0 0 8px;font-size:18px;line-height:1.4;">${escHtml(drill.title)}</h2>
+    ${drill.material ? `<div class="drill-material">${escHtml(drill.material)}</div>` : ''}
+    <p style="margin:0 0 12px;font-size:14.5px;font-weight:600;line-height:1.6;">${escHtml(drill.prompt)}</p>
 
     <div class="drill-step-title">① 审题定板块（可多选：判断本题属于全书哪几个板块）</div>
     <div class="drill-mod-picks">
@@ -127,81 +174,116 @@ export function renderDrill() {
         } else if (isSel) {
           cls += ' selected';
         }
-        return `<button class="${cls}" data-pick-mod="${m.id}" ${submitted ? 'disabled' : ''}>${escHtml(m.spineRole)}</button>`;
+        return `<button type="button" class="${cls}" data-pick-mod="${m.id}" aria-pressed="${isSel}" ${submitted ? 'disabled' : ''}>${escHtml(m.spineRole)}</button>`;
       }).join('')}
     </div>
 
-    <div class="drill-step-title">② 组装核心采分点（勾选所有符合2023版教材的采分句，剔除混淆干扰项）</div>
+    <div class="drill-step-title">② 组装核心采分点（勾选所有符合 2023 版教材的采分句，剔除混淆干扰项）</div>
     <div class="drill-point-pool">
       ${currentOrder.map((pid) => {
         const p = pointMap.get(pid);
         if (!p) return '';
         const isSel = selectedPoints.has(p.id);
         let cls = 'drill-point-item';
-        let badge = isSel ? '☑' : '☐';
+        let indicator = '';
         let extra = '';
+
         if (submitted) {
           if (p.correct && isSel) {
             cls += ' res-hit';
-            badge = '✓';
-            extra = `<div class="text-xs" style="color:var(--green);margin-top:5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span>命中采分点</span><button class="page-ref-btn" data-drill-ref="${p.id}">📖 ${escHtml(p.chapter)} ${escHtml(p.pageRef)} 展开原文</button></div>`;
+            indicator = renderResultBadge('✓', 'var(--ok)', 'color-mix(in srgb, var(--ok) 14%, transparent)');
+            extra = `<div class="text-xs" style="color:var(--ok);margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><span>命中采分点</span><button type="button" class="page-ref-btn" data-drill-ref="${p.id}">${escHtml(p.chapter)} ${escHtml(p.pageRef)} · 展开原文</button></div>`;
           } else if (p.correct && !isSel) {
             cls += ' res-miss';
-            badge = '△';
-            extra = `<div class="text-xs" style="color:var(--amber);margin-top:5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span>漏选必背采分点</span><button class="page-ref-btn" data-drill-ref="${p.id}">📖 ${escHtml(p.chapter)} ${escHtml(p.pageRef)} 展开原文</button></div>`;
+            indicator = renderResultBadge('△', 'var(--warn)', 'color-mix(in srgb, var(--warn) 16%, transparent)');
+            extra = `<div class="text-xs" style="color:var(--warn);margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><span>漏选必背采分点</span><button type="button" class="page-ref-btn" data-drill-ref="${p.id}">${escHtml(p.chapter)} ${escHtml(p.pageRef)} · 展开原文</button></div>`;
           } else if (!p.correct && isSel) {
             cls += ' res-wrong';
-            badge = '✗';
-            extra = `<div class="text-xs" style="color:var(--red);margin-top:4px;">误选干扰项：${escHtml(p.whyWrong)}</div>`;
+            indicator = renderResultBadge('✗', 'var(--accent)', 'color-mix(in srgb, var(--accent) 14%, transparent)');
+            extra = `<div class="text-xs" style="color:var(--accent);margin-top:5px;">误选干扰项：${escHtml(p.whyWrong)}</div>`;
           } else {
-            badge = '—';
-            extra = `<div class="text-xs muted" style="margin-top:4px;">已成功排除干扰项：${escHtml(p.whyWrong)}</div>`;
+            indicator = renderResultBadge('—', 'var(--muted)', 'var(--bg-subtle)');
+            extra = `<div class="text-xs muted" style="margin-top:5px;">已成功排除干扰项：${escHtml(p.whyWrong)}</div>`;
           }
-        } else if (isSel) {
-          cls += ' selected';
-        }
-        return `
-          <button class="${cls}" data-pick-pt="${p.id}" ${submitted ? 'disabled' : ''}>
-            <span style="font-weight:800;min-width:18px;">${badge}</span>
-            <div style="flex:1;">
-              <div>${escHtml(p.text)}</div>
-              ${extra}
+          return `
+            <div class="${cls}" style="cursor:default;">
+              ${indicator}
+              <div style="flex:1;min-width:0;">
+                <div>${escHtml(p.text)}</div>
+                ${extra}
+              </div>
             </div>
-          </button>
+          `;
+        }
+
+        if (isSel) cls += ' selected';
+        indicator = renderCheckIndicator(isSel);
+        return `
+          <div class="${cls}" data-pick-pt="${p.id}" role="button" tabindex="0" aria-pressed="${isSel}">
+            ${indicator}
+            <div style="flex:1;min-width:0;">
+              <div>${escHtml(p.text)}</div>
+            </div>
+          </div>
         `;
       }).join('')}
     </div>
 
     ${!submitted ? `
       <div style="margin-top:16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
-        <span class="muted text-xs">已选板块 ${selectedMods.size} 个 · 已勾选采分点 ${selectedPoints.size} 条</span>
-        <button class="btn btn-primary" id="btnSubmitDrill">提交批改并对照跨章模板 →</button>
+        <span class="muted text-xs tabular-nums" id="drillSelectionSummary">已选板块 ${selectedMods.size} 个 · 已勾选采分点 ${selectedPoints.size} 条</span>
+        <button type="button" class="btn btn-primary" id="btnSubmitDrill">提交批改并对照跨章模板 →</button>
       </div>
     ` : scoreHtml}
   `;
 
   if (!submitted) {
+    // In-place toggle without re-rendering the entire DOM (eliminates flicker & scroll jump)
     main.querySelectorAll('[data-pick-mod]').forEach((b) => {
       b.addEventListener('click', () => {
         const mid = b.dataset.pickMod;
         if (selectedMods.has(mid)) selectedMods.delete(mid);
         else selectedMods.add(mid);
-        renderDrill();
+        const isSel = selectedMods.has(mid);
+        b.classList.toggle('selected', isSel);
+        b.setAttribute('aria-pressed', String(isSel));
+        updateSelectionSummary();
       });
     });
-    main.querySelectorAll('[data-pick-pt]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const pid = b.dataset.pickPt;
-        if (selectedPoints.has(pid)) selectedPoints.delete(pid);
-        else selectedPoints.add(pid);
-        renderDrill();
+
+    const togglePointItem = (el) => {
+      const pid = el.dataset.pickPt;
+      if (selectedPoints.has(pid)) selectedPoints.delete(pid);
+      else selectedPoints.add(pid);
+      const isSel = selectedPoints.has(pid);
+      el.classList.toggle('selected', isSel);
+      el.setAttribute('aria-pressed', String(isSel));
+      const box = el.querySelector('.drill-check-box');
+      if (box) {
+        box.style.background = isSel ? 'var(--info)' : 'var(--surface)';
+        box.style.borderColor = isSel ? 'var(--info)' : 'var(--border-strong)';
+        box.style.color = isSel ? '#FFFEFC' : 'transparent';
+        box.innerHTML = isSel ? CHECK_SVG : '';
+      }
+      updateSelectionSummary();
+    };
+
+    main.querySelectorAll('[data-pick-pt]').forEach((el) => {
+      el.addEventListener('click', () => togglePointItem(el));
+      el.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          togglePointItem(el);
+        }
       });
     });
+
     $('btnSubmitDrill').addEventListener('click', () => {
       if (!selectedPoints.size) {
         showToast('请至少勾选 1 条采分点再提交！');
         return;
       }
+      const scrollY = window.scrollY;
       submitted = true;
       const truePoints = drill.pointPool.filter((p) => p.correct);
       const hits = truePoints.filter((p) => selectedPoints.has(p.id)).length;
@@ -225,6 +307,7 @@ export function renderDrill() {
       saveProgress();
       showToast(`批改完成！本题得分 ${score} 分`);
       renderDrill();
+      window.scrollTo({ top: scrollY, behavior: 'instant' });
     });
   } else {
     $('btnRetryDrill')?.addEventListener('click', () => {
@@ -237,6 +320,7 @@ export function renderDrill() {
       if (next) {
         state.currentDrillId = next.id;
         resetDrillState(next);
+        nav.syncUrl(false);
         renderDrill();
       }
     });

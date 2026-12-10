@@ -15,7 +15,7 @@ export function renderConcepts() {
   );
 
   if (!items.length) {
-    grid.innerHTML = `<div class="card empty-box" style="grid-column:1/-1;"><h3>未匹配到相关概念</h3><p class="muted">尝试换一个关键词筛选。</p></div>`;
+    grid.innerHTML = `<div class="card empty-box" style="grid-column:1/-1;"><h3>未匹配到相关概念</h3><p class="muted">尝试换一个关键词筛选，如「现代化」「两个」「六个」。</p></div>`;
     return;
   }
 
@@ -28,27 +28,28 @@ export function renderConcepts() {
     card.className = 'concept-card';
     card.innerHTML = `
       <div>
-        <div class="q-badges" style="margin-bottom:6px;">
-          <span class="pill pill-red">${c.conceptId.toUpperCase()}</span>
+        <div class="q-badges" style="margin-bottom:7px;">
           <span class="pill pill-blue">${escHtml(chLabel)}</span>
-          <span class="pill pill-gray">全书提及 ${c.totalMentions} 处</span>
+          <span class="pill pill-gray">教材出现 ${c.totalMentions} 处</span>
         </div>
         <h3>${escHtml(c.name)}</h3>
-        <p>${escHtml(c.summary)}</p>
+        <p style="margin-top:5px;">${escHtml(c.summary)}</p>
         ${linkedQIds.length ? `
-          <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:4px;">
+          <div style="margin-top:9px;display:flex;flex-wrap:wrap;gap:5px;">
             ${linkedQIds.slice(0, 3).map((qid) => {
               const rq = qMap.get(qid);
-              return rq ? `<button class="ch-link-pill" data-c-q="${qid}" title="口诀：${escHtml(rq.mnemonic || '')} | ${escHtml(rq.question)}">大题：${escHtml(rq.chapterTitle)}·${escHtml(rq.atomShortName || rq.question.slice(0, 10))}</button>` : '';
+              return rq
+                ? `<button type="button" class="ch-link-pill" data-c-q="${qid}" title="口诀：${escHtml(rq.mnemonic || '')} | ${escHtml(rq.question)}">${escHtml(rq.chapterTitle)} · ${escHtml(rq.atomShortName || rq.question.slice(0, 10))}</button>`
+                : '';
             }).join('')}
           </div>
         ` : ''}
       </div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--border);">
-        <button class="btn btn-xs btn-soft btn-c-essay">本章大题</button>
-        ${linkedMIds.length ? `<button class="btn btn-xs btn-blue btn-c-mcq">关联选择 (${linkedMIds.length})</button>` : ''}
-        <button class="btn btn-xs btn-amber btn-c-drawer" title="右侧展开教材大段原文并高亮">📖 侧栏原文</button>
-        <button class="btn btn-xs btn-ghost btn-c-search" style="margin-left:auto;">全书检索 →</button>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding-top:9px;border-top:1px solid var(--border);">
+        <button type="button" class="btn btn-xs btn-soft btn-c-drawer" title="右侧展开教材大段原文并高亮">对照原文</button>
+        <button type="button" class="btn btn-xs btn-secondary btn-c-essay">本章大题</button>
+        ${linkedMIds.length ? `<button type="button" class="btn btn-xs btn-secondary btn-c-mcq">关联选择 (${linkedMIds.length})</button>` : ''}
+        <button type="button" class="btn btn-xs btn-ghost btn-c-search" style="margin-left:auto;">全书检索 →</button>
       </div>
     `;
 

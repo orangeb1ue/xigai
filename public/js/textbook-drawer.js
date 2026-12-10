@@ -3,6 +3,46 @@ import { $, escHtml, state, nav } from './state.js';
 const chapterCache = new Map();
 const chunkCache = new Map();
 let isWide = false;
+let headerLayoutReady = false;
+
+function ensureDrawerHeaderLayout() {
+  if (headerLayoutReady) return;
+  const drawer = $('textbookDrawer');
+  if (!drawer) return;
+  const head = drawer.querySelector('.drawer-head');
+  const topRow = head?.querySelector('.drawer-head-top');
+  const titleEl = $('drawerTitle');
+  const metaEl = $('drawerMeta');
+  const btnFull = $('btnDrawerOpenFull');
+  if (!head || !topRow || !titleEl || !metaEl) return;
+
+  // Row 1: Title occupies full left, compact controls (wide + close) stay right without cramping
+  topRow.style.alignItems = 'flex-start';
+  titleEl.style.flex = '1';
+  titleEl.style.minWidth = '0';
+
+  const topActions = topRow.querySelector('div');
+  if (topActions) {
+    topActions.style.flexShrink = '0';
+  }
+
+  // Row 2: Page/chapter metadata on left, "在全书阅读器打开 →" neatly aligned on right
+  let subRow = head.querySelector('.drawer-head-sub');
+  if (!subRow) {
+    subRow = document.createElement('div');
+    subRow.className = 'drawer-head-sub';
+    subRow.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;';
+    head.appendChild(subRow);
+  }
+  subRow.appendChild(metaEl);
+  if (btnFull) {
+    btnFull.textContent = '在全书阅读器打开 →';
+    btnFull.style.flexShrink = '0';
+    subRow.appendChild(btnFull);
+  }
+
+  headerLayoutReady = true;
+}
 
 function extractHighlightTerms(excerpt, keywords = []) {
   const terms = [];
@@ -10,10 +50,8 @@ function extractHighlightTerms(excerpt, keywords = []) {
     if (k && k.length >= 2) terms.push(k.trim());
   }
   if (excerpt) {
-    // Clean ellipsis and split into meaningful clauses for robust highlighting
     const clean = String(excerpt).replace(/^\.+|\.+$/g, '').replace(/\{\{|\}\}/g, '').trim();
     if (clean.length >= 8) {
-      // Try exact phrases split by Chinese punctuation
       const parts = clean
         .split(/[。！？；，,：:\n]+/)
         .map((s) => s.trim())
@@ -22,7 +60,6 @@ function extractHighlightTerms(excerpt, keywords = []) {
       if (!parts.length && clean.length >= 4) terms.push(clean.slice(0, 40));
     }
   }
-  // Deduplicate & longest first
   return [...new Set(terms)].sort((a, b) => b.length - a.length);
 }
 
@@ -34,18 +71,28 @@ function highlightHtml(rawText, terms) {
     const safeT = escHtml(t);
     if (!safeT || safeT.length < 2) continue;
     if (html.includes(safeT)) {
-      html = html.split(safeT).join(`<mark class="drawer-hl">${safeT}</mark>`);
+      html = html.split(safeT).join(`<mark class="hl-mark">${safeT}</mark>`);
       marked = true;
     }
   }
-  // Fallback: if exact clause didn't match due to punctuation variance, try 4-8 char sub-phrases
   if (!marked && terms[0] && terms[0].length >= 10) {
     const sub = escHtml(terms[0].slice(0, 10));
     if (html.includes(sub)) {
-      html = html.split(sub).join(`<mark class="drawer-hl">${sub}</mark>`);
+      html = html.split(sub).join(`<mark class="hl-mark">${sub}</mark>`);
     }
   }
   return html;
+}
+
+function renderParagraphs(rawText, terms = []) {
+  const paras = String(rawText || '')
+    .split(/\n+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (!paras.length) return '';
+  return paras
+    .map((p) => `<p>${terms.length ? highlightHtml(p, terms) : escHtml(p)}</p>`)
+    .join('');
 }
 
 async function fetchChunk(chunkId) {
@@ -84,20 +131,14 @@ export function toggleDrawerWide() {
   const drawer = $('textbookDrawer');
   if (drawer) drawer.classList.toggle('wide', isWide);
   const btn = $('btnDrawerWide');
-  if (btn) btn.textContent = isWide ? '⤡ 窄栏' : '⤢ 宽栏';
+  if (btn) btn.textContent = isWide ? '窄栏' : '宽栏';
 }
 
 /**
  * Open the global slide-over Textbook Evidence Drawer.
- * @param {object} opts
- * @param {string} [opts.chunkId] - Exact textbook chunkId (preferred, returns prev+current+next full context)
- * @param {string} [opts.chapterId] - Chapter ID (e.g. 'ch02')
- * @param {string} [opts.pageRef] - Page ref string (e.g. 'P42')
- * @param {string} [opts.excerpt] - Excerpt text to highlight inside the full passage
- * @param {string[]} [opts.keywords] - Extra keywords to highlight
- * @param {string} [opts.sourceLabel] - Header context badge (e.g. '必考选择题 #1 教材依据')
  */
 export async function openTextbookDrawer(opts = {}) {
+  ensureDrawerHeaderLayout();
   const drawer = $('textbookDrawer');
   const backdrop = $('drawerBackdrop');
   const body = $('drawerBody');
@@ -109,9 +150,9 @@ export async function openTextbookDrawer(opts = {}) {
   backdrop?.classList.remove('hidden');
   document.body.classList.add('drawer-open');
 
-  titleEl.textContent = opts.sourceLabel || '📖 教材原文关联上下文';
-  metaEl.innerHTML = `<span class="pill pill-gray">正在定位教材大段原文...</span>`;
-  body.innerHTML = `<div style="padding:28px 0;text-align:center;" class="muted">正在加载教材原文与高亮定位...</div>`;
+  titleEl.textContent = opts.sourceLabel || '教材原文关联上下文';
+  metaEl.innerHTML = `<span class="pill pill-gray">正在定位教材原文...</span>`;
+  body.innerHTML = `<div style="padding:28px 0;text-align:center;font-family:var(--font-sans);" class="muted">正在加载教材原文与高亮定位...</div>`;
 
   const terms = extractHighlightTerms(opts.excerpt, opts.keywords);
   let targetChapterId = opts.chapterId || null;
@@ -119,7 +160,7 @@ export async function openTextbookDrawer(opts = {}) {
   let breadcrumbText = '';
   let pageBadge = opts.pageRef || '';
 
-  // Strategy A: Exact chunkId lookup (gives prev + target + next full textbook passages!)
+  // Strategy A: Exact chunkId lookup (prev + current + next full textbook passages)
   if (opts.chunkId) {
     const chunkData = await fetchChunk(opts.chunkId);
     if (chunkData?.chunk) {
@@ -134,16 +175,15 @@ export async function openTextbookDrawer(opts = {}) {
         renderedHtml += `
           <details class="drawer-context-fold">
             <summary>↑ 展开上文段落（${escHtml((prevChunk.breadcrumb || []).slice(-1)[0] || '')} · P${prevChunk.pageStart}）</summary>
-            <div class="drawer-context-text">${escHtml(prevChunk.text).replace(/\n+/g, '</p><p>')}</div>
+            <div class="drawer-context-text">${renderParagraphs(prevChunk.text)}</div>
           </details>
         `;
       }
 
-      const paragraphs = String(chunk.text || '').split(/\n+/).filter(Boolean);
       renderedHtml += `
         <div class="drawer-primary-passage">
-          <div class="drawer-passage-tag">📍 精准命中教材原文大段 · ${escHtml(pageBadge)}</div>
-          ${paragraphs.map((p) => `<p>${highlightHtml(p, terms)}</p>`).join('')}
+          <div class="drawer-passage-tag">精准命中教材原文 · ${escHtml(pageBadge)}</div>
+          ${renderParagraphs(chunk.text, terms)}
         </div>
       `;
 
@@ -151,7 +191,7 @@ export async function openTextbookDrawer(opts = {}) {
         renderedHtml += `
           <details class="drawer-context-fold" open>
             <summary>↓ 下文延展段落（${escHtml((nextChunk.breadcrumb || []).slice(-1)[0] || '')} · P${nextChunk.pageStart}）</summary>
-            <div class="drawer-context-text"><p>${highlightHtml(nextChunk.text, terms).replace(/\n+/g, '</p><p>')}</p></div>
+            <div class="drawer-context-text">${renderParagraphs(nextChunk.text, terms)}</div>
           </details>
         `;
       }
@@ -166,7 +206,6 @@ export async function openTextbookDrawer(opts = {}) {
       pageBadge = opts.pageRef || `P${unit.pageStart}–P${unit.pageEnd}`;
       breadcrumbText = unit.fullTitle;
 
-      // Collect all subsections across chapter
       const blocks = [];
       if (unit.introParagraphs?.length) {
         blocks.push({ title: `${unit.fullTitle} · 导语`, pageStart: unit.pageStart, pageEnd: unit.pageStart, paragraphs: unit.introParagraphs });
@@ -183,7 +222,6 @@ export async function openTextbookDrawer(opts = {}) {
         });
       });
 
-      // Rank blocks by keyword hits and page proximity
       let bestBlock = blocks[0];
       let bestScore = -1;
       for (const b of blocks) {
@@ -205,7 +243,7 @@ export async function openTextbookDrawer(opts = {}) {
       if (bestBlock) {
         renderedHtml += `
           <div class="drawer-primary-passage">
-            <div class="drawer-passage-tag">📍 ${escHtml(bestBlock.title)} · P${bestBlock.pageStart}</div>
+            <div class="drawer-passage-tag">${escHtml(bestBlock.title)} · P${bestBlock.pageStart}</div>
             ${bestBlock.paragraphs.map((p) => `<p>${highlightHtml(p, terms)}</p>`).join('')}
           </div>
         `;
@@ -213,50 +251,54 @@ export async function openTextbookDrawer(opts = {}) {
       if (unit.learningPoints?.length) {
         renderedHtml += `
           <details class="drawer-context-fold">
-            <summary>📌 本章学习要点（${unit.learningPoints.length}条）</summary>
-            <ol style="margin:6px 0 0;padding-left:18px;font-size:13px;">${unit.learningPoints.map((x) => `<li>${escHtml(x)}</li>`).join('')}</ol>
+            <summary>本章学习要点（${unit.learningPoints.length}条）</summary>
+            <ol style="margin:6px 0 0;padding-left:18px;font-size:13px;font-family:var(--font-sans);">${unit.learningPoints.map((x) => `<li>${escHtml(x)}</li>`).join('')}</ol>
           </details>
         `;
       }
     }
   }
 
-  // Cross-linked Exam Index inside the Drawer (同章/同切片关联大题与选择题)
+  // Cross-linked Exam Index inside the Drawer
   if (targetChapterId && state.data) {
     const chQs = state.data.textbookReviewBank.questions.filter((q) => q.chapterId === targetChapterId);
     const chunkMcqs = opts.chunkId
       ? state.data.mcqBank.questions.filter((m) => m.chunkId === opts.chunkId)
       : state.data.mcqBank.questions.filter((m) => m.chapterId === targetChapterId).slice(0, 4);
 
-    renderedHtml += `
-      <div class="drawer-related-box">
-        <div class="drawer-related-title">🔗 本章关联考点引索（点击直达）</div>
-        <div style="display:flex;flex-direction:column;gap:5px;margin-bottom:8px;">
-          ${chQs.slice(0, 4).map((q) => `
-            <button class="inspector-link-item" data-dr-essay="${q.id}">🧠 ${escHtml(q.question)}</button>
-          `).join('')}
+    if (chQs.length || chunkMcqs.length) {
+      renderedHtml += `
+        <div class="drawer-related-box">
+          <div class="drawer-related-title">本章关联考点引索（点击直达）</div>
+          ${chQs.length ? `
+            <div style="display:flex;flex-direction:column;gap:5px;margin-bottom:${chunkMcqs.length ? '8px' : '0'};">
+              ${chQs.slice(0, 4).map((q) => `
+                <button type="button" class="inspector-link-item" data-dr-essay="${q.id}">${escHtml(q.question)}</button>
+              `).join('')}
+            </div>
+          ` : ''}
+          ${chunkMcqs.length ? `
+            <div style="display:flex;flex-wrap:wrap;gap:5px;">
+              ${chunkMcqs.slice(0, 6).map((m) => `
+                <button type="button" class="ch-link-pill" data-dr-mcq="${m.id}">必考选择 #${m.id}</button>
+              `).join('')}
+            </div>
+          ` : ''}
         </div>
-        ${chunkMcqs.length ? `
-          <div style="display:flex;flex-wrap:wrap;gap:5px;">
-            ${chunkMcqs.slice(0, 6).map((m) => `
-              <button class="ch-link-pill" data-dr-mcq="${m.id}">🎯 必考选择 #${m.id}</button>
-            `).join('')}
-          </div>
-        ` : ''}
-      </div>
-    `;
+      `;
+    }
   }
 
   const tocUnit = state.data?.syllabusToc?.find((u) => u.id === targetChapterId);
   metaEl.innerHTML = `
     ${tocUnit ? `<span class="pill pill-blue">${escHtml(tocUnit.label)}</span>` : ''}
     ${pageBadge ? `<span class="pill pill-amber">${escHtml(pageBadge)}</span>` : ''}
-    ${terms.length ? `<span class="pill pill-green">已自动高亮关联句</span>` : ''}
+    ${terms.length ? `<span class="pill pill-green">已高亮关联句</span>` : ''}
   `;
 
-  body.innerHTML = renderedHtml || `<p class="muted">未找到对应教材切片。</p>`;
+  body.innerHTML = renderedHtml || `<div class="empty-box" style="padding:36px 12px;font-family:var(--font-sans);"><p class="muted" style="margin:0;">未找到对应教材切片，可尝试在全书阅读器中检索。</p></div>`;
 
-  // Wire full-reader button
+  // Wire full-reader button (positioned on row 2)
   const btnFull = $('btnDrawerOpenFull');
   if (btnFull && targetChapterId) {
     btnFull.classList.remove('hidden');
@@ -282,9 +324,9 @@ export async function openTextbookDrawer(opts = {}) {
     });
   });
 
-  // Auto-scroll smoothly to first highlighted passage!
+  // Auto-scroll smoothly to first highlighted passage
   setTimeout(() => {
-    const firstMark = body.querySelector('.drawer-hl');
+    const firstMark = body.querySelector('.hl-mark');
     if (firstMark) {
       firstMark.scrollIntoView({ behavior: 'smooth', block: 'center' });
     } else {

@@ -1,5 +1,51 @@
 import { $, escHtml, state, saveProgress, showToast, nav } from './state.js';
 
+// Two-step 3-second guard on #btnMcqNewRound (capture phase intercepts app.js listener without modifying app.js)
+let newRoundGuardBound = false;
+let newRoundTimer = null;
+
+function ensureNewRoundGuard() {
+  if (newRoundGuardBound) return;
+  newRoundGuardBound = true;
+  document.addEventListener(
+    'click',
+    (e) => {
+      const btn = e.target?.closest?.('#btnMcqNewRound');
+      if (!btn) return;
+      const answeredCount = Object.keys(state.progress?.mcq?.answered || {}).length;
+      if (answeredCount === 0) return; // Nothing to clear; allow immediately
+
+      if (btn.dataset.confirmArmed === '1') {
+        clearTimeout(newRoundTimer);
+        btn.dataset.confirmArmed = '';
+        btn.textContent = '开启新一轮';
+        btn.classList.remove('btn-primary');
+        btn.classList.add('btn-soft');
+        return; // Let app.js execute the reset
+      }
+
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      btn.dataset.confirmArmed = '1';
+      btn.textContent = '再次点击确认清空';
+      btn.classList.remove('btn-soft');
+      btn.classList.add('btn-primary');
+      showToast('3 秒内再次点击确认开启新一轮（将清空本轮作答，错题本保留）');
+
+      clearTimeout(newRoundTimer);
+      newRoundTimer = setTimeout(() => {
+        btn.dataset.confirmArmed = '';
+        btn.textContent = '开启新一轮';
+        btn.classList.remove('btn-primary');
+        btn.classList.add('btn-soft');
+      }, 3000);
+    },
+    true
+  );
+}
+
+ensureNewRoundGuard();
+
 export function buildMcqQueue(resetCursor = true, targetMcqId = null) {
   let list = state.data.mcqBank.questions.slice();
   if (state.mcqChapter !== 'all') list = list.filter((q) => q.chapterId === state.mcqChapter);
@@ -34,8 +80,16 @@ export function buildMcqQueue(resetCursor = true, targetMcqId = null) {
 }
 
 export function renderMcq() {
+  ensureNewRoundGuard();
   document.querySelectorAll('#mcqModes .chip').forEach((b) => b.classList.toggle('active', b.dataset.mode === state.mcqMode));
   if ($('mcqChapterFilter')) $('mcqChapterFilter').value = state.mcqChapter;
+
+  // Ensure Next button always uses .btn-primary rather than .btn-dark
+  const nextBtn = $('btnMcqNext');
+  if (nextBtn) {
+    nextBtn.classList.remove('btn-dark');
+    nextBtn.classList.add('btn-primary');
+  }
 
   if (!state.mcqQueue.length) {
     $('mcqEmpty').classList.remove('hidden');
@@ -90,7 +144,7 @@ export function renderMcq() {
       ? `✓ 回答正确！（答案：${q.answer}）`
       : `✗ 答错了，已记入错题本。正确答案：${q.answer}. ${ansOpt?.text || ''}`;
     $('mcqFeedbackExcerpt').textContent = `【教材依据 ${q.pageRef}】${q.textbookExcerpt}`;
-    $('btnJumpTextbook').textContent = '📖 右侧展开教材原文（高亮）';
+    $('btnJumpTextbook').textContent = '对照教材原文';
     $('btnJumpTextbook').onclick = () => nav.openTextbook({
       chunkId: q.chunkId,
       chapterId: q.chapterId,
@@ -100,7 +154,7 @@ export function renderMcq() {
       sourceLabel: `必考选择题 #${q.id} · 教材原文依据`,
     });
 
-    // Bidirectional penetration to linked Essay!
+    // Bidirectional penetration to linked Essay
     const linkedEssayIds = (state.data.crossLinks?.mcqToQuestions || {})[q.id] || [];
     const essayBtn = $('btnMcqJumpEssay');
     if (linkedEssayIds.length) {
@@ -115,7 +169,7 @@ export function renderMcq() {
   }
 
   $('btnMcqPrev').disabled = state.mcqCursor <= 0;
-  $('btnMcqNext').disabled = state.mcqCursor >= state.mcqQueue.length - 1;
+  if (nextBtn) nextBtn.disabled = state.mcqCursor >= state.mcqQueue.length - 1;
   if (state.currentView === 'mcq') nav.syncUrl(true);
 }
 
@@ -136,24 +190,72 @@ export function handleMcqAnswer(q, chosen) {
 }
 
 export function openSheet() {
+  const modal = $('sheetModal');
   const grid = $('sheetGrid');
+  if (!modal || !grid) return;
+
+  const qMap = new Map(state.data.mcqBank.questions.map((x) => [x.id, x]));
+  let okCount = 0;
+  let badCount = 0;
+
   grid.innerHTML = '';
   state.mcqQueue.forEach((id, idx) => {
-    const q = state.data.mcqBank.questions.find((x) => x.id === id);
+    const q = qMap.get(id);
     const ans = state.progress.mcq.answered[id];
     const btn = document.createElement('button');
     btn.className = 'sheet-num';
     if (idx === state.mcqCursor) btn.classList.add('cur');
-    if (ans) btn.classList.add(ans === q.answer ? 'ok' : 'bad');
+    if (ans && q) {
+      const right = ans === q.answer;
+      btn.classList.add(right ? 'ok' : 'bad');
+      if (right) okCount++;
+      else badCount++;
+    }
     btn.textContent = id;
     btn.addEventListener('click', () => {
       state.mcqCursor = idx;
-      $('sheetModal').classList.add('hidden');
+      modal.classList.add('hidden');
       renderMcq();
     });
     grid.appendChild(btn);
   });
-  $('sheetModal').classList.remove('hidden');
+
+  const total = state.mcqQueue.length;
+  const answered = okCount + badCount;
+  const accuracy = answered ? Math.round((okCount / answered) * 100) : 0;
+  const okPct = total ? (okCount / total) * 100 : 0;
+  const badPct = total ? (badCount / total) * 100 : 0;
+
+  let summaryBar = $('sheetSummaryBar');
+  if (!summaryBar) {
+    summaryBar = document.createElement('div');
+    summaryBar.id = 'sheetSummaryBar';
+    summaryBar.style.cssText = 'padding:10px 16px;border-bottom:1px solid var(--border);background:var(--surface-elev);display:flex;flex-direction:column;gap:8px;';
+    grid.parentNode.insertBefore(summaryBar, grid);
+  }
+
+  const dot = (bg, border, outline = '') =>
+    `<span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:${bg};border:1px solid ${border};${outline}vertical-align:-1px;margin-right:4px;"></span>`;
+
+  summaryBar.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px;">
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:var(--text-secondary);">
+        <span>${dot('var(--ok)', 'var(--ok)')}已对 (${okCount})</span>
+        <span>${dot('var(--accent)', 'var(--accent)')}已错 (${badCount})</span>
+        <span>${dot('var(--surface)', 'var(--border-strong)')}未答 (${Math.max(0, total - answered)})</span>
+        <span>${dot('var(--surface)', 'var(--border)', 'outline:2px solid var(--text);outline-offset:1px;')}当前</span>
+      </div>
+      <div class="tabular-nums" style="font-weight:700;color:var(--text);">
+        已答 ${answered} / ${total} · 正确率 <span style="color:${answered ? (accuracy >= 85 ? 'var(--ok)' : accuracy >= 60 ? 'var(--warn)' : 'var(--accent)') : 'var(--muted)'};">${answered ? `${accuracy}%` : '—'}</span>
+      </div>
+    </div>
+    <div style="height:6px;border-radius:999px;background:var(--bg-subtle);overflow:hidden;display:flex;">
+      <div style="width:${okPct.toFixed(2)}%;background:var(--ok);transition:width 0.25s ease;"></div>
+      <div style="width:${badPct.toFixed(2)}%;background:var(--accent);transition:width 0.25s ease;"></div>
+    </div>
+  `;
+
+  modal.classList.remove('hidden');
 }
 
 export function handleMcqKeydown(e) {

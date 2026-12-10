@@ -1,67 +1,153 @@
-import { $, escHtml, state, saveProgress, showToast, nav, MOD_COLORS } from './state.js';
+import { $, escHtml, state, saveProgress, showToast, nav, getModColor, MOD_COLOR_VARS } from './state.js';
 
-function wrapLines(text, maxChars) {
-  const s = String(text || '');
-  if (s.length <= maxChars) return [s];
-  const mid = Math.ceil(s.length / 2);
-  return [s.slice(0, mid), s.slice(mid)];
+let mindMapSeq = 0;
+
+function wrapSvgText(text, maxUnits, maxLines = 4) {
+  const s = String(text || '').trim();
+  if (!s) return [''];
+  const lines = [];
+  let cur = '';
+  let units = 0;
+
+  for (const ch of s) {
+    const w = ch.charCodeAt(0) > 127 ? 1 : 0.56;
+    if (units + w > maxUnits && cur) {
+      lines.push(cur);
+      if (lines.length >= maxLines - 1) {
+        cur = s.slice(lines.join('').length);
+        break;
+      }
+      cur = ch;
+      units = w;
+    } else {
+      cur += ch;
+      units += w;
+    }
+  }
+  if (cur) lines.push(cur);
+
+  // If the last line still exceeds maxUnits when capped at maxLines, trim cleanly with ellipsis
+  const lastIdx = lines.length - 1;
+  if (lastIdx >= 0) {
+    let lastUnits = 0;
+    let trimmed = '';
+    let overflow = false;
+    for (const ch of lines[lastIdx]) {
+      const w = ch.charCodeAt(0) > 127 ? 1 : 0.56;
+      if (lastUnits + w > maxUnits - 1) {
+        overflow = true;
+        break;
+      }
+      trimmed += ch;
+      lastUnits += w;
+    }
+    if (overflow) lines[lastIdx] = `${trimmed}…`;
+  }
+  return lines;
 }
 
-export function renderQuestionMindMapSvg(mm, accentColor, skeletonOnly = false) {
+export function renderQuestionMindMapSvg(mm, accentOrModId, skeletonOnly = false) {
   const branches = mm?.branches || [];
-  const W = 880;
-  const branchHeights = branches.map((b) => (skeletonOnly ? 44 : Math.max(54, b.items.length * 22 + 16)));
+  const uid = ++mindMapSeq;
+  const strokeColor = MOD_COLOR_VARS[accentOrModId] || accentOrModId || getModColor('M1');
+
+  const W = 920;
+  const rootX = 14;
+  const rootW = 196;
+  const bX = 256;
+  const bW = 180;
+  const leafX = 480;
+  const leafW = 426;
   const gap = 12;
-  const totalH = branchHeights.reduce((a, b) => a + b, 0) + gap * Math.max(0, branches.length - 1) + 24;
-  const rootLines = wrapLines(mm?.root || '', 11);
-  const rootX = 14, rootW = 198, rootH = rootLines.length > 1 ? 62 : 52, rootY = (totalH - rootH) / 2;
-  const bX = 265, bW = 175;
-  const leafX = 485, leafW = 380;
+  const lineH = 19;
+  const itemGap = 5;
 
-  let svg = `<svg viewBox="0 0 ${W} ${totalH}" width="100%" style="min-width:620px;height:auto;display:block;">`;
+  const branchLayouts = branches.map((b) => {
+    const labelLines = wrapSvgText(b.label || '', 12.5, 2);
+    const labelH = labelLines.length > 1 ? 46 : 36;
+    if (skeletonOnly) {
+      return { b, labelLines, labelH, wrappedItems: [], bh: Math.max(46, labelH + 6) };
+    }
+    const wrappedItems = (b.items || []).map((item) => wrapSvgText(item, 30.5, 4));
+    const totalLines = wrappedItems.reduce((sum, ls) => sum + ls.length, 0);
+    const contentH = totalLines * lineH + Math.max(0, wrappedItems.length - 1) * itemGap + 18;
+    return { b, labelLines, labelH, wrappedItems, bh: Math.max(54, labelH + 8, contentH) };
+  });
 
-  // Root node (no truncation!)
-  svg += `<rect x="${rootX}" y="${rootY}" width="${rootW}" height="${rootH}" rx="11" fill="var(--graph-root-bg)"/>`;
-  if (rootLines.length === 1) {
-    svg += `<text x="${rootX + rootW / 2}" y="${rootY + 31}" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="700">${escHtml(rootLines[0])}</text>`;
-  } else {
-    svg += `<text x="${rootX + rootW / 2}" y="${rootY + 25}" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">${escHtml(rootLines[0])}</text>`;
-    svg += `<text x="${rootX + rootW / 2}" y="${rootY + 44}" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="700">${escHtml(rootLines[1])}</text>`;
-  }
+  const totalH = Math.max(
+    96,
+    branchLayouts.reduce((sum, l) => sum + l.bh, 0) + gap * Math.max(0, branchLayouts.length - 1) + 24
+  );
+
+  const rootLines = wrapSvgText(mm?.root || '', 13.5, 3);
+  const rootH = Math.max(52, rootLines.length * 19 + 22);
+  const rootY = (totalH - rootH) / 2;
+
+  let defs = '<defs>';
+  let body = '';
+
+  // Root node
+  body += `<rect x="${rootX}" y="${rootY}" width="${rootW}" height="${rootH}" rx="11" fill="var(--graph-root-bg)"/>`;
+  const rootStartY = rootY + (rootH - (rootLines.length - 1) * 19) / 2 + 4;
+  rootLines.forEach((line, idx) => {
+    const fill = idx === 0 ? '#FFFEFC' : '#D8D3CA';
+    body += `<text x="${rootX + rootW / 2}" y="${rootStartY + idx * 19}" text-anchor="middle" fill="${fill}" font-size="${rootLines.length > 2 ? '11.5' : '12'}" font-weight="700">${escHtml(line)}</text>`;
+  });
 
   let curY = 12;
-  branches.forEach((b, i) => {
-    const bh = branchHeights[i];
+  branchLayouts.forEach((layout, i) => {
+    const { b, labelLines, labelH, wrappedItems, bh } = layout;
     const midY = curY + bh / 2;
-    const x1 = rootX + rootW, y1 = rootY + rootH / 2;
+    const x1 = rootX + rootW;
+    const y1 = rootY + rootH / 2;
     const cx = (x1 + bX) / 2;
-    svg += `<path d="M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${midY}, ${bX} ${midY}" fill="none" stroke="${accentColor}" stroke-width="2" opacity="0.72"/>`;
 
-    svg += `
-      <rect x="${bX}" y="${midY - 19}" width="${bW}" height="38" rx="9" fill="${accentColor}1c" stroke="${accentColor}" stroke-width="1.5"/>
-      <text x="${bX + bW / 2}" y="${midY + 5}" text-anchor="middle" fill="${accentColor}" font-size="12" font-weight="700">${escHtml(b.label)}</text>
-    `;
+    // Curve from root to branch
+    body += `<path d="M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${midY}, ${bX} ${midY}" fill="none" stroke="${strokeColor}" stroke-width="1.8" stroke-opacity="0.72"/>`;
 
-    svg += `<line x1="${bX + bW}" y1="${midY}" x2="${leafX}" y2="${midY}" stroke="${accentColor}" stroke-width="1.5" opacity="0.5"/>`;
+    // Branch pill (surface base + translucent tint + crisp border & label)
+    const by = midY - labelH / 2;
+    body += `<rect x="${bX}" y="${by}" width="${bW}" height="${labelH}" rx="9" fill="var(--surface)" stroke="${strokeColor}" stroke-width="1.4"/>`;
+    body += `<rect x="${bX}" y="${by}" width="${bW}" height="${labelH}" rx="9" fill="${strokeColor}" fill-opacity="0.11" pointer-events="none"/>`;
+    const lblStartY = by + (labelH - (labelLines.length - 1) * 17) / 2 + 4;
+    labelLines.forEach((line, li) => {
+      body += `<text x="${bX + bW / 2}" y="${lblStartY + li * 17}" text-anchor="middle" fill="${strokeColor}" font-size="12" font-weight="700">${escHtml(line)}</text>`;
+    });
 
+    // Connector from branch to leaf box
+    body += `<line x1="${bX + bW}" y1="${midY}" x2="${leafX}" y2="${midY}" stroke="${strokeColor}" stroke-width="1.4" stroke-opacity="0.5"/>`;
+
+    const clipId = `mm-clip-${uid}-${i}`;
     if (skeletonOnly) {
-      svg += `
-        <rect x="${leafX}" y="${curY + 4}" width="${leafW}" height="${bh - 8}" rx="8" fill="var(--card)" stroke="var(--border-strong)" stroke-dasharray="4,3" stroke-width="1.2"/>
-        <text x="${leafX + 14}" y="${midY + 4}" fill="var(--muted)" font-size="11.5">🧠 先口述本分支 ${b.items.length} 个采分要点，再切换二级/三级核对…</text>
+      defs += `<clipPath id="${clipId}"><rect x="${leafX + 6}" y="${curY + 4}" width="${leafW - 12}" height="${bh - 8}" rx="6"/></clipPath>`;
+      body += `
+        <rect x="${leafX}" y="${curY + 4}" width="${leafW}" height="${bh - 8}" rx="8" fill="var(--surface)" stroke="var(--border-strong)" stroke-dasharray="4,3" stroke-width="1.2"/>
+        <g clip-path="url(#${clipId})">
+          <text x="${leafX + 14}" y="${midY + 4}" fill="var(--muted)" font-size="11.5">先口述本分支 ${(b.items || []).length} 个采分要点，再切换二级或三级核对…</text>
+        </g>
       `;
     } else {
-      svg += `<rect x="${leafX}" y="${curY}" width="${leafW}" height="${bh}" rx="9" fill="var(--card)" stroke="var(--border)" stroke-width="1.2"/>`;
-      b.items.forEach((item, j) => {
-        const ty = curY + 21 + j * 21;
-        svg += `<text x="${leafX + 12}" y="${ty}" fill="var(--text)" font-size="12">• ${escHtml(item)}</text>`;
+      defs += `<clipPath id="${clipId}"><rect x="${leafX + 6}" y="${curY + 4}" width="${leafW - 12}" height="${bh - 8}" rx="6"/></clipPath>`;
+      body += `<rect x="${leafX}" y="${curY}" width="${leafW}" height="${bh}" rx="9" fill="var(--surface)" stroke="var(--border)" stroke-width="1.2"/>`;
+      body += `<g clip-path="url(#${clipId})">`;
+      let ty = curY + 21;
+      wrappedItems.forEach((lines) => {
+        lines.forEach((line, li) => {
+          const prefix = li === 0 ? '• ' : '  ';
+          const tx = li === 0 ? leafX + 12 : leafX + 22;
+          body += `<text x="${tx}" y="${ty}" fill="var(--text)" font-size="12">${escHtml(prefix + line)}</text>`;
+          ty += lineH;
+        });
+        ty += itemGap;
       });
+      body += '</g>';
     }
 
     curY += bh + gap;
   });
 
-  svg += `</svg>`;
-  return svg;
+  defs += '</defs>';
+  return `<svg viewBox="0 0 ${W} ${totalH}" width="100%" style="min-width:640px;height:auto;display:block;">${defs}${body}</svg>`;
 }
 
 function formatClozeText(raw, masked) {
@@ -78,7 +164,6 @@ export function getFilteredEssays() {
   if (state.essayLayer && state.essayLayer !== 'ALL') list = list.filter((q) => q.layer === state.essayLayer);
   if (state.essayTier === 'PRIORITY') {
     list = list.filter((q) => state.progress.reviewMastery[q.id] !== 'mastered');
-    // Sort fuzzy & 核心必背 first
     const rank = (q) => {
       const st = state.progress.reviewMastery[q.id] || 'unstarted';
       const tierW = q.tier === '核心必背' ? 0 : q.tier === '高频重点' ? 1 : 2;
@@ -96,10 +181,23 @@ export function getFilteredEssays() {
   return list;
 }
 
+function syncMasteryButtons(card, status, count) {
+  card.querySelectorAll('.mastery-segment .ms-btn').forEach((btn) => {
+    const st = btn.dataset.st;
+    btn.classList.remove('active-unstarted', 'active-fuzzy', 'active-mastered');
+    if (st === status) btn.classList.add(`active-${st}`);
+  });
+  const cntEl = card.querySelector('.essay-review-count');
+  if (cntEl) {
+    cntEl.textContent = count ? `已复盘 ${count} 次` : '';
+    cntEl.classList.toggle('hidden', !count);
+  }
+}
+
 function buildEssayCard(q) {
   const status = state.progress.reviewMastery[q.id] || 'unstarted';
   const meta = (state.progress.reviewMeta || {})[q.id];
-  const color = MOD_COLORS[q.moduleId] || '#1d4ed8';
+  const modColor = MOD_COLOR_VARS[q.moduleId] || getModColor(q.moduleId);
   const tierPill = q.tier === '核心必背' ? 'pill-red' : q.tier === '高频重点' ? 'pill-amber' : 'pill-gray';
 
   const links = state.data.crossLinks || {};
@@ -107,6 +205,7 @@ function buildEssayCard(q) {
   const relConceptIds = (links.questionToConcepts || {})[q.id] || [];
   const relMcqIds = (links.questionToMcqs || {})[q.id] || [];
   const conceptMap = new Map(state.data.coreConcepts.map((c) => [c.conceptId, c]));
+  const hasCrossLinks = relQs.length > 0 || relConceptIds.length > 0 || relMcqIds.length > 0;
 
   const level = state.recallLevel; // 1 | 2 | 3
   const isLevel1 = level === 1;
@@ -119,61 +218,32 @@ function buildEssayCard(q) {
 
   card.innerHTML = `
     <div class="essay-head">
-      <div>
+      <div style="flex:1;min-width:0;">
         <div class="q-badges">
           ${q.layer === 'atom'
-            ? `<span class="pill pill-atom">🧱 底层必背原子核 · 可拼 ${q.leverageCount || 0} 题</span>`
-            : `<span class="pill pill-comp">🧩 上层拼装题（${(q.assemblyFormula?.atoms || []).length}核组合）</span>`}
+            ? `<span class="pill pill-atom">原子核 · 可拼 ${q.leverageCount || 0} 题</span>`
+            : `<span class="pill pill-comp">拼装题 · ${(q.assemblyFormula?.atoms || []).length} 核组合</span>`}
           <span class="pill ${tierPill}">${escHtml(q.tier)}</span>
-          <span class="pill pill-blue">${escHtml(q.chapterTitle)}</span>
-          <span class="pill pill-gray">${escHtml(q.examType)}</span>
-          ${meta?.count ? `<span class="pill pill-green">已复盘 ${meta.count} 次</span>` : ''}
+          <span class="pill pill-gray">${escHtml(q.chapterTitle)} · ${escHtml(q.examType)}</span>
         </div>
         <h3 class="essay-title">${escHtml(q.question)}</h3>
       </div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <button class="btn btn-xs btn-ghost btn-reveal-card">${isLevel1 ? '揭晓完整答案' : '显隐本题挖空'}</button>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;flex-shrink:0;">
+        <button class="btn btn-xs btn-secondary btn-reveal-card">${isLevel1 ? '揭晓完整答案' : '显隐挖空'}</button>
       </div>
     </div>
 
-    ${q.layer === 'composite' && q.assemblyFormula ? `
-      <div class="formula-box">
-        <div class="formula-head">
-          <span>🧩 考场拼装配方（点击任意积木原地展开其骨架口诀，无需跳页）</span>
-          <span class="text-xs muted">悬浮速览 · 点击原地展开</span>
-        </div>
-        <div class="formula-chain">
-          ${q.assemblyFormula.atoms.map((a, idx) => {
-            const mastered = state.progress.reviewMastery[a.id] === 'mastered';
-            const atomObj = state.data.textbookReviewBank.questions.find((x) => x.id === a.id);
-            return `${idx > 0 ? '<span class="formula-plus">+</span>' : ''}<button class="formula-brick ${mastered ? 'mastered' : ''}" data-peek-atom="${a.id}" title="口诀：${escHtml(atomObj?.mnemonic || a.short)}">${mastered ? '✓ ' : '🧱 '}${escHtml(a.chapterTitle)} · ${escHtml(a.short)} ▾</button>`;
-          }).join('')}
-        </div>
-        <div class="inline-atom-peek hidden"></div>
-        <div class="formula-hook"><strong>🔧 现实行动抓手 / 延伸：</strong>${escHtml(q.assemblyFormula.actionHook)}</div>
-      </div>
-    ` : ''}
-
-    ${q.layer === 'atom' && q.unlocks?.length ? `
-      <div class="leverage-box">
-        <div style="font-weight:700;color:var(--red);margin-bottom:5px;">🧱 底层核心定位：${escHtml(q.atomRole || '')}（背透这 1 核，可直接拼装以下 ${q.unlocks.length} 道衍生大题）</div>
-        <div style="display:flex;flex-wrap:wrap;gap:5px;">
-          ${q.unlocks.map((u) => `<button class="ch-link-pill" data-jump-q="${u.id}" title="${escHtml(u.question)}">🧩 ${escHtml(u.chapterTitle)} · ${escHtml(u.question.slice(0, 14))}…</button>`).join('')}
-        </div>
-      </div>
-    ` : ''}
-
     <div class="mnemonic-banner">
-      <div><strong>🔑 一级答题骨架口诀：</strong>${escHtml(q.mnemonic || '按思维导图主干展开')}</div>
+      <div><strong>骨架口诀：</strong>${escHtml(q.mnemonic || '按思维导图主干展开')}</div>
       <span class="text-xs muted">回忆强度：${level === 1 ? '① 骨架盲背' : level === 2 ? '② 关键词挖空' : '③ 完整踩分句'}</span>
     </div>
 
-    ${state.showMindMap ? `<div class="q-mindmap-box">${renderQuestionMindMapSvg(q.mindMap, color, isLevel1)}</div>` : ''}
+    ${state.showMindMap ? `<div class="q-mindmap-box">${renderQuestionMindMapSvg(q.mindMap, modColor, isLevel1)}</div>` : ''}
 
     <div class="essay-answer-region">
       ${isLevel1 ? `
         <div class="level1-blind-box">
-          <p style="margin:0 0 10px;font-weight:600;">🧠 一级盲背自测：请先看着上方「骨架口诀」口述 30 秒答题提纲</p>
+          <p style="margin:0 0 10px;font-weight:600;">一级盲背自测：请先看着上方骨架口诀，口述 30 秒答题提纲</p>
           <button class="btn btn-xs btn-primary btn-peek-l1">揭晓采分句核对（快捷键 Space）</button>
         </div>
       ` : `
@@ -183,38 +253,70 @@ function buildEssayCard(q) {
       `}
     </div>
 
-    <div class="cross-penetration">
-      ${relQs.length ? `
-        <div class="cross-row">
-          <span class="cross-label">🔗 同链跨章题</span>
-          ${relQs.map((rq) => `<button class="ch-link-pill" data-jump-q="${rq.id}" title="${escHtml(rq.reason + '：' + rq.question)}">${escHtml(rq.chapterTitle)} · ${escHtml(rq.question.slice(0, 14))}…</button>`).join('')}
+    ${q.layer === 'composite' && q.assemblyFormula ? `
+      <div class="formula-box">
+        <div class="formula-head">
+          <span>考场拼装配方</span>
+          <span class="text-xs muted">点击任意底层积木原地展开口诀与分支</span>
         </div>
-      ` : ''}
-      ${relConceptIds.length ? `
-        <div class="cross-row">
-          <span class="cross-label">🧩 关联概念</span>
-          ${relConceptIds.map((cid) => {
-            const c = conceptMap.get(cid);
-            return c ? `<button class="ch-link-pill" data-jump-c="${escHtml(c.name)}">${escHtml(c.name)}</button>` : '';
+        <div class="formula-chain">
+          ${q.assemblyFormula.atoms.map((a, idx) => {
+            const mastered = state.progress.reviewMastery[a.id] === 'mastered';
+            const atomObj = state.data.textbookReviewBank.questions.find((x) => x.id === a.id);
+            return `${idx > 0 ? '<span class="formula-plus">+</span>' : ''}<button class="formula-brick ${mastered ? 'mastered' : ''}" data-peek-atom="${a.id}" title="口诀：${escHtml(atomObj?.mnemonic || a.short)}">${mastered ? '✓ ' : ''}${escHtml(a.chapterTitle)} · ${escHtml(a.short)} ▾</button>`;
           }).join('')}
         </div>
-      ` : ''}
-      ${relMcqIds.length ? `
-        <div class="cross-row">
-          <span class="cross-label">🎯 关联选择</span>
-          ${relMcqIds.map((mid) => `<button class="ch-link-pill" data-jump-mcq="${mid}">必考题 #${mid}</button>`).join('')}
+        <div class="inline-atom-peek hidden"></div>
+        ${q.assemblyFormula.actionHook ? `<div class="formula-hook"><strong>行动抓手 / 延伸：</strong>${escHtml(q.assemblyFormula.actionHook)}</div>` : ''}
+      </div>
+    ` : ''}
+
+    ${q.layer === 'atom' && q.unlocks?.length ? `
+      <details class="evidence-details">
+        <summary>底层核定位与衍生大题（可拼装 ${q.unlocks.length} 道上层题）</summary>
+        <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:7px;">
+          ${q.atomRole ? `<div class="text-xs" style="color:var(--text-secondary);"><strong>核心定位：</strong>${escHtml(q.atomRole)}</div>` : ''}
+          <div style="display:flex;flex-wrap:wrap;gap:5px;">
+            ${q.unlocks.map((u) => `<button class="ch-link-pill" data-jump-q="${u.id}" title="${escHtml(u.question)}">${escHtml(u.chapterTitle)} · ${escHtml(u.question.slice(0, 16))}…</button>`).join('')}
+          </div>
         </div>
-      ` : ''}
-    </div>
+      </details>
+    ` : ''}
+
+    ${hasCrossLinks ? `
+      <div class="cross-penetration">
+        ${relQs.length ? `
+          <div class="cross-row">
+            <span class="cross-label">同链跨章题</span>
+            ${relQs.map((rq) => `<button class="ch-link-pill" data-jump-q="${rq.id}" title="${escHtml(rq.reason + '：' + rq.question)}">${escHtml(rq.chapterTitle)} · ${escHtml(rq.question.slice(0, 14))}…</button>`).join('')}
+          </div>
+        ` : ''}
+        ${relConceptIds.length ? `
+          <div class="cross-row">
+            <span class="cross-label">关联概念</span>
+            ${relConceptIds.map((cid) => {
+              const c = conceptMap.get(cid);
+              return c ? `<button class="ch-link-pill" data-jump-c="${escHtml(c.name)}">${escHtml(c.name)}</button>` : '';
+            }).join('')}
+          </div>
+        ` : ''}
+        ${relMcqIds.length ? `
+          <div class="cross-row">
+            <span class="cross-label">关联选择</span>
+            ${relMcqIds.map((mid) => `<button class="ch-link-pill" data-jump-mcq="${mid}">必考题 #${mid}</button>`).join('')}
+          </div>
+        ` : ''}
+      </div>
+    ` : ''}
 
     ${q.textbookEvidence?.length ? `
       <details class="evidence-details">
-        <summary>📖 教材原文依据（${q.textbookEvidence.map((e) => e.pageRef).join(' / ')}）</summary>
+        <summary>教材原文依据（${q.textbookEvidence.map((e) => e.pageRef).join(' / ')}）</summary>
         ${q.textbookEvidence.map((e, idx) => `
           <div class="evidence-item">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
-              <span style="font-weight:600;">${escHtml(e.breadcrumb)} · ${escHtml(e.pageRef)}</span>
-              <button class="page-ref-btn" data-ev-idx="${idx}">📖 右侧展开大段原文并高亮</button>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px;font-family:var(--font-sans);">
+              <span style="font-weight:600;font-size:12.5px;">${escHtml(e.breadcrumb)} · ${escHtml(e.pageRef)}</span>
+              <button class="page-ref-btn" data-ev-idx="${idx}">展开大段原文</button>
             </div>
             <div>${escHtml(e.excerpt)}</div>
           </div>
@@ -223,11 +325,16 @@ function buildEssayCard(q) {
     ` : ''}
 
     <div class="mastery-bar">
-      <span class="muted text-xs">掌握度打卡：</span>
-      <button class="btn btn-xs ${status === 'unstarted' ? 'btn-dark' : 'btn-ghost'}" data-st="unstarted">未背 (J)</button>
-      <button class="btn btn-xs ${status === 'fuzzy' ? 'btn-amber' : 'btn-ghost'}" data-st="fuzzy">模糊 (K)</button>
-      <button class="btn btn-xs ${status === 'mastered' ? 'btn-green' : 'btn-ghost'}" data-st="mastered">✓ 已稳握 (L)</button>
-      <button class="btn btn-xs btn-ghost btn-read-ch" style="margin-left:auto;">📖 右侧对照教材原文</button>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span class="muted text-xs">掌握度：</span>
+        <div class="mastery-segment" role="group" aria-label="掌握度打卡">
+          <button class="ms-btn ${status === 'unstarted' ? 'active-unstarted' : ''}" data-st="unstarted">未背 (J)</button>
+          <button class="ms-btn ${status === 'fuzzy' ? 'active-fuzzy' : ''}" data-st="fuzzy">模糊 (K)</button>
+          <button class="ms-btn ${status === 'mastered' ? 'active-mastered' : ''}" data-st="mastered">✓ 已稳握 (L)</button>
+        </div>
+        <span class="muted text-xs essay-review-count ${meta?.count ? '' : 'hidden'}">${meta?.count ? `已复盘 ${meta.count} 次` : ''}</span>
+      </div>
+      <button class="btn btn-xs btn-secondary btn-read-ch">对照教材原文</button>
     </div>
   `;
 
@@ -248,7 +355,7 @@ function buildEssayCard(q) {
     if (card.querySelector('.level1-blind-box')) {
       region.innerHTML = `<ul class="essay-points">${q.answerPoints.map((pt) => `<li>${formatClozeText(pt, false)}</li>`).join('')}</ul>`;
       const mmBox = card.querySelector('.q-mindmap-box');
-      if (mmBox) mmBox.innerHTML = renderQuestionMindMapSvg(q.mindMap, color, false);
+      if (mmBox) mmBox.innerHTML = renderQuestionMindMapSvg(q.mindMap, modColor, false);
       bindClozes(region);
       return;
     }
@@ -264,21 +371,26 @@ function buildEssayCard(q) {
   card.querySelector('.btn-peek-l1')?.addEventListener('click', revealAllInCard);
   card._revealAll = revealAllInCard;
 
-  // Mastery status
-  card.querySelectorAll('[data-st]').forEach((btn) => {
+  // Mastery status via unified .mastery-segment
+  card.querySelectorAll('.mastery-segment [data-st]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const st = btn.dataset.st;
       state.progress.reviewMastery[q.id] = st;
       state.progress.reviewMeta = state.progress.reviewMeta || {};
       const prev = state.progress.reviewMeta[q.id] || { count: 0 };
-      state.progress.reviewMeta[q.id] = { count: prev.count + 1, lastReviewedAt: new Date().toISOString() };
+      const nextCount = prev.count + 1;
+      state.progress.reviewMeta[q.id] = { count: nextCount, lastReviewedAt: new Date().toISOString() };
       saveProgress();
       showToast(`已打卡：${st === 'mastered' ? '✓ 已稳握' : st === 'fuzzy' ? '△ 模糊（优先复习）' : '○ 未背'}`);
-      renderEssays();
+      if (state.essayTier === 'PRIORITY') {
+        renderEssays();
+      } else {
+        syncMasteryButtons(card, st, nextCount);
+      }
     });
   });
 
-  // Zero-jump inline Atom skeleton preview inside Composite Formula Box!
+  // Zero-jump inline Atom skeleton preview inside Composite Formula Box
   const peekBox = card.querySelector('.inline-atom-peek');
   card.querySelectorAll('[data-peek-atom]').forEach((b) => {
     b.addEventListener('click', () => {
@@ -295,19 +407,22 @@ function buildEssayCard(q) {
       peekBox.classList.remove('hidden');
       peekBox.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:5px;">
-          <strong>🧱 ${escHtml(atomQ.chapterTitle)} · ${escHtml(atomQ.atomShortName || atomQ.question)}</strong>
+          <strong>${escHtml(atomQ.chapterTitle)} · ${escHtml(atomQ.atomShortName || atomQ.question)}</strong>
           <div style="display:flex;gap:5px;">
-            <button class="btn btn-xs btn-ghost" data-peek-go="${aid}">完整跳转 ↗</button>
-            <button class="btn btn-xs btn-ghost" data-peek-close>✕</button>
+            <button class="btn btn-xs btn-secondary" data-peek-go="${aid}">完整跳转 ↗</button>
+            <button class="btn btn-xs btn-ghost" data-peek-close aria-label="收起">✕</button>
           </div>
         </div>
-        <div style="color:var(--amber);font-weight:700;margin-bottom:4px;">🔑 口诀：${escHtml(atomQ.mnemonic || '')}</div>
+        <div style="color:var(--warn);font-weight:700;margin-bottom:4px;">口诀：${escHtml(atomQ.mnemonic || '')}</div>
         <ul style="margin:0;padding-left:16px;display:flex;flex-direction:column;gap:3px;color:var(--text-secondary);">
           ${(atomQ.mindMap?.branches || []).map((br) => `<li><strong>${escHtml(br.label)}：</strong>${escHtml((br.items || []).join('；'))}</li>`).join('')}
         </ul>
       `;
       peekBox.querySelector('[data-peek-go]')?.addEventListener('click', () => nav.jumpToEssay(aid));
-      peekBox.querySelector('[data-peek-close]')?.addEventListener('click', () => { peekBox.classList.add('hidden'); peekBox.dataset.cur = ''; });
+      peekBox.querySelector('[data-peek-close]')?.addEventListener('click', () => {
+        peekBox.classList.add('hidden');
+        peekBox.dataset.cur = '';
+      });
     });
   });
 
@@ -349,28 +464,49 @@ function buildEssayCard(q) {
 }
 
 export function renderEssays() {
+  $('view-essays')?.classList.toggle('essays-focus-active', Boolean(state.focusMode));
+
   document.querySelectorAll('#essayModuleTabs .chip').forEach((b) => b.classList.toggle('active', b.dataset.mod === state.essayMod));
   document.querySelectorAll('#essayLayerGroup .recall-btn').forEach((b) => b.classList.toggle('active', b.dataset.layer === state.essayLayer));
   document.querySelectorAll('#recallLevelGroup .recall-btn').forEach((b) => b.classList.toggle('active', Number(b.dataset.level) === state.recallLevel));
   if ($('essayChapterSelect')) $('essayChapterSelect').value = state.essayCh;
   if ($('essayTierSelect')) $('essayTierSelect').value = state.essayTier;
-  if ($('chkFocusMode')) $('chkFocusMode').checked = state.focusMode;
+  if ($('chkFocusMode')) $('chkFocusMode').checked = Boolean(state.focusMode);
 
   const list = getFilteredEssays();
-  $('essayFilterCount').textContent = `当前显示 ${list.length} / 69 道大题`;
+  if ($('essayFilterCount')) {
+    $('essayFilterCount').textContent = `当前显示 ${list.length} / 69 道大题`;
+  }
 
   const box = $('essayList');
   const focusBar = $('focusNavBar');
   box.innerHTML = '';
-  box.classList.toggle('focus-mode', state.focusMode);
+  box.classList.toggle('focus-mode', Boolean(state.focusMode));
 
   if (!list.length) {
-    focusBar.classList.add('hidden');
-    box.innerHTML = `<div class="card empty-box"><div class="empty-emoji">🎉</div><h3>当前筛选下没有待攻克的大题</h3><p class="muted">切换筛选条件或全部板块继续冲刺。</p></div>`;
+    if (state.focusMode) {
+      focusBar.classList.remove('hidden');
+      focusBar.innerHTML = `
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="pill pill-red">专注模式</span>
+          <span class="muted text-xs">当前筛选下已无待攻克大题</span>
+        </div>
+        <button class="btn btn-xs btn-secondary" id="btnFocusExitEmpty">退出专注模式</button>
+      `;
+      $('btnFocusExitEmpty')?.addEventListener('click', () => {
+        state.focusMode = false;
+        state.progress.preferences = state.progress.preferences || {};
+        state.progress.preferences.focusMode = false;
+        saveProgress();
+        renderEssays();
+      });
+    } else {
+      focusBar.classList.add('hidden');
+    }
+    box.innerHTML = `<div class="card empty-box"><div class="empty-emoji">✓</div><h3>当前筛选下没有待攻克的大题</h3><p class="muted">切换筛选条件或全部板块继续冲刺。</p></div>`;
     return;
   }
 
-  // If a specific target question was requested, focus on it
   if (state.essayTargetId) {
     const idx = list.findIndex((x) => x.id === state.essayTargetId);
     if (idx >= 0) state.focusCursor = idx;
@@ -382,18 +518,52 @@ export function renderEssays() {
     focusBar.classList.remove('hidden');
     focusBar.innerHTML = `
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-        <span class="pill pill-red">🧘 专注单题模式</span>
-        <strong>第 ${state.focusCursor + 1} / ${list.length} 题</strong>
-        <span class="muted text-xs hide-sm">快捷键：1/2/3 切回忆等级 · Space 揭晓 · J/K/L 打卡 · ←/→ 切题</span>
+        <span class="pill pill-red">专注模式</span>
+        <strong class="tabular-nums" style="font-size:13.5px;">第 ${state.focusCursor + 1} / ${list.length} 题</strong>
+        <div class="recall-switcher" id="focusRecallGroup" aria-label="回忆强度">
+          <button class="recall-btn ${state.recallLevel === 1 ? 'active' : ''}" data-focus-level="1" title="快捷键 1">① 骨架</button>
+          <button class="recall-btn ${state.recallLevel === 2 ? 'active' : ''}" data-focus-level="2" title="快捷键 2">② 挖空</button>
+          <button class="recall-btn ${state.recallLevel === 3 ? 'active' : ''}" data-focus-level="3" title="快捷键 3">③ 全文</button>
+        </div>
+        <span class="muted text-xs hide-sm">Space 揭晓 · J/K/L 打卡 · ←/→ 切题</span>
       </div>
-      <div style="display:flex;gap:6px;">
-        <button class="btn btn-xs btn-ghost" id="btnFocusPrev" ${state.focusCursor <= 0 ? 'disabled' : ''}>← 上一题</button>
-        <button class="btn btn-xs btn-dark" id="btnFocusNext" ${state.focusCursor >= list.length - 1 ? 'disabled' : ''}>下一题 →</button>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <button class="btn btn-xs btn-secondary" id="btnFocusPrev" ${state.focusCursor <= 0 ? 'disabled' : ''}>← 上一题</button>
+        <button class="btn btn-xs btn-primary" id="btnFocusNext" ${state.focusCursor >= list.length - 1 ? 'disabled' : ''}>下一题 →</button>
+        <button class="btn btn-xs btn-ghost" id="btnFocusExit" title="退出专注模式并返回筛选列表">退出专注</button>
       </div>
     `;
-    $('btnFocusPrev').addEventListener('click', () => { state.focusCursor--; state.essayTargetId = null; renderEssays(); });
-    $('btnFocusNext').addEventListener('click', () => { state.focusCursor++; state.essayTargetId = null; renderEssays(); });
+
+    focusBar.querySelectorAll('[data-focus-level]').forEach((b) => {
+      b.addEventListener('click', () => {
+        state.recallLevel = Number(b.dataset.focusLevel);
+        state.progress.preferences = state.progress.preferences || {};
+        state.progress.preferences.recallLevel = state.recallLevel;
+        saveProgress();
+        renderEssays();
+      });
+    });
+
+    const stepFocus = (delta) => {
+      const next = Math.max(0, Math.min(list.length - 1, state.focusCursor + delta));
+      if (next === state.focusCursor) return;
+      state.focusCursor = next;
+      state.essayTargetId = null;
+      renderEssays();
+    };
+
+    $('btnFocusPrev')?.addEventListener('click', () => stepFocus(-1));
+    $('btnFocusNext')?.addEventListener('click', () => stepFocus(1));
+    $('btnFocusExit')?.addEventListener('click', () => {
+      state.focusMode = false;
+      state.progress.preferences = state.progress.preferences || {};
+      state.progress.preferences.focusMode = false;
+      saveProgress();
+      renderEssays();
+    });
+
     box.appendChild(buildEssayCard(q));
+    state.essayTargetId = null;
   } else {
     focusBar.classList.add('hidden');
     list.forEach((q) => box.appendChild(buildEssayCard(q)));
@@ -444,9 +614,15 @@ export function handleEssayKeydown(e) {
     state.progress.reviewMastery[q.id] = st;
     state.progress.reviewMeta = state.progress.reviewMeta || {};
     const prev = state.progress.reviewMeta[q.id] || { count: 0 };
-    state.progress.reviewMeta[q.id] = { count: prev.count + 1, lastReviewedAt: new Date().toISOString() };
+    const nextCount = prev.count + 1;
+    state.progress.reviewMeta[q.id] = { count: nextCount, lastReviewedAt: new Date().toISOString() };
     saveProgress();
     showToast(`快捷键打卡：${st === 'mastered' ? '✓ 已稳握' : st === 'fuzzy' ? '△ 模糊' : '○ 未背'}`);
-    renderEssays();
+    if (state.essayTier === 'PRIORITY') {
+      renderEssays();
+    } else {
+      const card = $('essayList').querySelector('.essay-card');
+      if (card) syncMasteryButtons(card, st, nextCount);
+    }
   }
 }

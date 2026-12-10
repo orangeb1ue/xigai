@@ -1,5 +1,5 @@
 export const SPRINT_TASKS = [
-  { id: 'd1_map', day: 'Day 1 · 搭骨架', text: '全屏通览「🧱 原子核骨干网（29核）」，看清总→魂→体→保如何相连', actionLabel: '开全屏网', action: { type: 'graph_atoms_fs' } },
+  { id: 'd1_map', day: 'Day 1 · 搭骨架', text: '全屏通览「原子核骨干网（29核）」，看清总→魂→体→保如何相连', actionLabel: '开全屏网', action: { type: 'graph_atoms_fs' } },
   { id: 'd1_m1_m2', day: 'Day 1 · 搭骨架', text: '专注模式啃透 M1 + M2 的 10 道底层原子核（导论–第5章）', actionLabel: '去啃核', action: { type: 'essays', mod: 'M1', layer: 'atom', focus: true } },
   { id: 'd1_mcq1', day: 'Day 1 · 搭骨架', text: '151道必考选择题顺序通刷第 1 轮，睡前清空错题本', actionLabel: '刷选择', action: { type: 'mcq', mode: 'seq' } },
   { id: 'd2_m3', day: 'Day 2 · 破核心', text: '集中攻克 M3「五位一体+科教人才」12 道底层原子核（第6–12章）', actionLabel: '啃M3核', action: { type: 'essays', mod: 'M3', layer: 'atom', focus: true } },
@@ -11,11 +11,41 @@ export const SPRINT_TASKS = [
 ];
 
 export const MOD_COLORS = {
-  M1: '#c81e1e',
-  M2: '#d95d16',
-  M3: '#1d4ed8',
+  M1: '#B82825',
+  M2: '#C2410C',
+  M3: '#1D4ED8',
   M4: '#047857',
 };
+
+export const MOD_COLORS_DARK = {
+  M1: '#F87171',
+  M2: '#FB923C',
+  M3: '#60A5FA',
+  M4: '#34D399',
+};
+
+export const MOD_COLOR_VARS = {
+  M1: 'var(--mod-m1)',
+  M2: 'var(--mod-m2)',
+  M3: 'var(--mod-m3)',
+  M4: 'var(--mod-m4)',
+};
+
+export const MOD_SOFT_VARS = {
+  M1: 'var(--mod-m1-soft)',
+  M2: 'var(--mod-m2-soft)',
+  M3: 'var(--mod-m3-soft)',
+  M4: 'var(--mod-m4-soft)',
+};
+
+export function getModColor(modId) {
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const map = isDark ? MOD_COLORS_DARK : MOD_COLORS;
+  return map[modId] || map.M1;
+}
+
+const ICON_SUN = '<svg class="icon-svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.6v1.6M8 12.8v1.6M1.6 8h1.6M12.8 8h1.6M3.5 3.5l1.1 1.1M11.4 11.4l1.1 1.1M12.5 3.5l-1.1 1.1M4.6 11.4l-1.1 1.1"/></svg>';
+const ICON_MOON = '<svg class="icon-svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.2 9.8A5.6 5.6 0 0 1 6.2 2.8a5.6 5.6 0 1 0 7 7Z"/></svg>';
 
 export const state = {
   data: null,
@@ -85,7 +115,10 @@ export function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', t);
   localStorage.setItem('xigai_theme', t);
   const btn = $('btnThemeToggle');
-  if (btn) btn.textContent = t === 'dark' ? '☀️' : '🌙';
+  if (btn) {
+    btn.innerHTML = t === 'dark' ? ICON_SUN : ICON_MOON;
+    btn.title = t === 'dark' ? '切换至暖纸浅色模式 (T)' : '切换至墨韵深色模式 (T)';
+  }
   if (state.progress) {
     state.progress.preferences = state.progress.preferences || {};
     state.progress.preferences.theme = t;
@@ -97,7 +130,7 @@ export function toggleTheme() {
   const next = cur === 'dark' ? 'light' : 'dark';
   applyTheme(next);
   saveProgress();
-  showToast(next === 'dark' ? '已切换至深色护眼模式' : '已切换至暖纸浅色模式');
+  showToast(next === 'dark' ? '已切换至墨韵深色模式' : '已切换至暖纸浅色模式');
 }
 
 // Navigation bus populated by app.js
