@@ -521,6 +521,7 @@ export function renderInspector(nodeId) {
   $('insChMcqs')?.addEventListener('click', () => {
     state.mcqChapter = node.id;
     state.mcqMode = 'seq';
+    state._mcqResetOnSwitch = true;
     nav.switchView('mcq');
   });
   $('insChRead')?.addEventListener('click', () => nav.jumpToReader(node.id));

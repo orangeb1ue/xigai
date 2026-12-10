@@ -16,9 +16,14 @@ function switchView(viewName) {
   if (viewName === 'architecture') renderArchitecture();
   if (viewName === 'essays') renderEssays();
   if (viewName === 'drill') renderDrill();
-  if (viewName === 'mcq') buildMcqQueue(false);
+  if (viewName === 'mcq') {
+    const reset = Boolean(state._mcqResetOnSwitch);
+    state._mcqResetOnSwitch = false;
+    buildMcqQueue(reset);
+  }
   if (viewName === 'concepts') renderConcepts();
   if (viewName === 'reader') loadReaderChapter(state.currentReaderChapter);
+  window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
 // Wire unified 5-way bidirectional navigation bus

@@ -332,9 +332,11 @@ export function handleEssayKeydown(e) {
 
   if (e.key === 'ArrowRight' && state.focusCursor < list.length - 1) {
     state.focusCursor++;
+    state.essayTargetId = null;
     renderEssays();
   } else if (e.key === 'ArrowLeft' && state.focusCursor > 0) {
     state.focusCursor--;
+    state.essayTargetId = null;
     renderEssays();
   } else if (e.key === ' ') {
     e.preventDefault();

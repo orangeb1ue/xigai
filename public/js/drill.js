@@ -89,7 +89,10 @@ export function renderDrill() {
             <span class="pill ${totalScore >= 80 ? 'pill-green' : totalScore >= 60 ? 'pill-amber' : 'pill-red'}">实战评分：${totalScore} 分</span>
             <strong style="margin-left:8px;font-size:14px;">命中采分点 ${hits}/${truePoints.length} · 误选干扰项 ${falseAlarms} 个</strong>
           </div>
-          <button class="btn btn-xs btn-ghost" id="btnRetryDrill">重新演练本题</button>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-xs btn-ghost" id="btnRetryDrill">重新演练本题</button>
+            <button class="btn btn-xs btn-primary" id="btnNextDrill">下一套实战题 →</button>
+          </div>
         </div>
         <div style="background:var(--amber-soft);border:1px dashed var(--amber);border-radius:9px;padding:10px 12px;font-size:13px;margin-bottom:10px;">
           <strong>🚀 跨章拔高升华模板：</strong>${escHtml(drill.crossChapterElevation)}
@@ -226,6 +229,15 @@ export function renderDrill() {
     $('btnRetryDrill')?.addEventListener('click', () => {
       resetDrillState(drill);
       renderDrill();
+    });
+    $('btnNextDrill')?.addEventListener('click', () => {
+      const idx = filtered.findIndex((x) => x.id === drill.id);
+      const next = filtered[(idx + 1) % filtered.length];
+      if (next) {
+        state.currentDrillId = next.id;
+        resetDrillState(next);
+        renderDrill();
+      }
     });
     main.querySelectorAll('[data-drill-q]').forEach((b) => {
       b.addEventListener('click', () => nav.jumpToEssay(b.dataset.drillQ));
