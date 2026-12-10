@@ -10,7 +10,6 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 const PROGRESS_PATH = path.join(DATA_DIR, 'user_progress.json');
 const PORT = Number(process.env.PORT || 3088);
 
-// Load immutable knowledge base files into memory once (instant <5ms queries)
 const readJson = (name) => JSON.parse(fs.readFileSync(path.join(DATA_DIR, name), 'utf-8'));
 
 const manifest = readJson('manifest.json');
@@ -19,20 +18,25 @@ const knowledgeBase = readJson('knowledge_base.json');
 const searchChunks = readJson('search_chunks.json');
 const coreConcepts = readJson('core_concepts_index.json');
 const mcqBank = readJson('mcq_bank_151.json');
-const essayBank = readJson('essay_sprint_bank.json');
 const pastExam = readJson('past_exam_2024_fall.json');
+const macroArchitecture = readJson('macro_architecture.json');
+const textbookReviewBank = readJson('textbook_review_answers.json');
 
 const kbById = new Map(knowledgeBase.map((u) => [u.id, u]));
 
 function readProgress() {
   try {
-    return JSON.parse(fs.readFileSync(PROGRESS_PATH, 'utf-8'));
+    const p = JSON.parse(fs.readFileSync(PROGRESS_PATH, 'utf-8'));
+    p.mcq = p.mcq || { round: 1, answered: {}, wrongIds: [], starIds: [] };
+    p.reviewMastery = p.reviewMastery || {};
+    p.sprintTasks = p.sprintTasks || {};
+    return p;
   } catch {
     return {
       examDate: '2026-12-13',
       mcq: { round: 1, answered: {}, wrongIds: [], starIds: [] },
-      essays: {},
-      sprintTasks: {}
+      reviewMastery: {},
+      sprintTasks: {},
     };
   }
 }
@@ -43,7 +47,7 @@ function writeProgress(data) {
 
 function searchAll(rawQuery) {
   const q = (rawQuery || '').trim();
-  if (!q) return { query: '', chunks: [], mcqs: [], essays: [], concepts: [] };
+  if (!q) return { query: '', chunks: [], mcqs: [], reviewQuestions: [], concepts: [] };
   const terms = q.split(/\s+/).filter(Boolean);
 
   const scoreText = (text) => {
@@ -51,7 +55,6 @@ function searchAll(rawQuery) {
     for (const t of terms) {
       if (text.includes(t)) {
         score += 10;
-        // Count extra occurrences
         let idx = text.indexOf(t);
         let hits = 0;
         while (idx !== -1 && hits < 5) {
@@ -79,13 +82,13 @@ function searchAll(rawQuery) {
   }
   mcqMatches.sort((a, b) => b.score - a.score);
 
-  const essayMatches = [];
-  for (const e of essayBank.essays) {
-    const hay = e.title + ' ' + e.chapterLabel + ' ' + e.points.join(' ');
+  const reviewMatches = [];
+  for (const rq of textbookReviewBank.questions) {
+    const hay = rq.question + ' ' + rq.chapterTitle + ' ' + rq.answerPoints.join(' ');
     const s = scoreText(hay);
-    if (s > 0) essayMatches.push({ score: s, ...e });
+    if (s > 0) reviewMatches.push({ score: s, ...rq });
   }
-  essayMatches.sort((a, b) => b.score - a.score);
+  reviewMatches.sort((a, b) => b.score - a.score);
 
   const conceptMatches = [];
   for (const c of coreConcepts) {
@@ -99,7 +102,7 @@ function searchAll(rawQuery) {
     query: q,
     chunks: chunkMatches.slice(0, 25),
     mcqs: mcqMatches.slice(0, 20),
-    essays: essayMatches.slice(0, 10),
+    reviewQuestions: reviewMatches.slice(0, 15),
     concepts: conceptMatches.slice(0, 10),
   };
 }
@@ -114,26 +117,25 @@ const MIME_TYPES = {
 };
 
 function sendJson(res, status, payload) {
-  const body = JSON.stringify(payload);
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
   });
-  res.end(body);
+  res.end(JSON.stringify(payload));
 }
 
 const server = http.createServer((req, res) => {
   const urlObj = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const pathname = urlObj.pathname;
 
-  // API Routes
   if (req.method === 'GET' && pathname === '/api/health') {
     return sendJson(res, 200, {
       ok: true,
+      version: '2.0.0',
       node: process.version,
       stats: manifest.stats,
       mcqs: mcqBank.totalQuestions,
-      essays: essayBank.essays.length,
+      reviewQuestions: textbookReviewBank.totalQuestions,
     });
   }
 
@@ -142,7 +144,8 @@ const server = http.createServer((req, res) => {
       manifest,
       syllabusToc,
       mcqBank,
-      essayBank,
+      macroArchitecture,
+      textbookReviewBank,
       coreConcepts,
       pastExam,
       progress: readProgress(),
@@ -157,8 +160,7 @@ const server = http.createServer((req, res) => {
   }
 
   if (req.method === 'GET' && pathname === '/api/search') {
-    const q = urlObj.searchParams.get('q') || '';
-    return sendJson(res, 200, searchAll(q));
+    return sendJson(res, 200, searchAll(urlObj.searchParams.get('q') || ''));
   }
 
   if (req.method === 'POST' && pathname === '/api/progress') {
@@ -169,17 +171,15 @@ const server = http.createServer((req, res) => {
     });
     req.on('end', () => {
       try {
-        const parsed = JSON.parse(raw || '{}');
-        writeProgress(parsed);
+        writeProgress(JSON.parse(raw || '{}'));
         sendJson(res, 200, { ok: true });
-      } catch (err) {
+      } catch {
         sendJson(res, 400, { error: 'Invalid JSON payload' });
       }
     });
     return;
   }
 
-  // Static files in public/
   const safePath = pathname === '/' ? '/index.html' : pathname;
   const filePath = path.normalize(path.join(PUBLIC_DIR, safePath));
   if (!filePath.startsWith(PUBLIC_DIR)) {
@@ -199,7 +199,7 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`\n🚀 习概 3 天冲刺复习实验室 & 备考总控已启动！`);
+  console.log(`\n🚀 习概复习实验室 v2.0（大题体系 + 思维导图 + 69道课后题精答）已启动！`);
   console.log(`   本地访问: http://localhost:${PORT}`);
-  console.log(`   Node 版本: ${process.version} | 教材切片: ${searchChunks.length} | 必考选择: ${mcqBank.totalQuestions} | 预测大题: ${essayBank.essays.length}\n`);
+  console.log(`   Node ${process.version} | 教材切片: ${searchChunks.length} | 课后大题精答: ${textbookReviewBank.totalQuestions} | 必考选择: ${mcqBank.totalQuestions}\n`);
 });
