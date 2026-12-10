@@ -24,6 +24,7 @@ const textbookReviewBank = readJson('textbook_review_answers.json');
 const knowledgeGraph = readJson('knowledge_graph.json');
 const crossLinks = readJson('cross_links.json');
 const examDrills = readJson('exam_drills.json');
+const atomNetwork = readJson('atom_network.json');
 
 const kbById = new Map(knowledgeBase.map((u) => [u.id, u]));
 const chunkIndexById = new Map(searchChunks.map((c, idx) => [c.chunkId, idx]));
@@ -168,6 +169,7 @@ const server = http.createServer((req, res) => {
       knowledgeGraph,
       crossLinks,
       examDrills,
+      atomNetwork,
       progress: readProgress(),
     });
   }

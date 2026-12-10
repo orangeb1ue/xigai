@@ -26,6 +26,7 @@ export const state = {
   essayMod: 'ALL',
   essayCh: 'ALL',
   essayTier: 'ALL',
+  essayLayer: 'ALL',
   essayQuery: '',
   essayTargetId: null,
   recallLevel: 2,

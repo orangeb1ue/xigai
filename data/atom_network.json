@@ -1,0 +1,642 @@
+{
+  "version": "3.3.0",
+  "totalAtoms": 29,
+  "totalComposites": 40,
+  "nodes": [
+    {
+      "id": "ch00-q01",
+      "moduleId": "M1",
+      "chapterId": "ch00",
+      "chapterTitle": "导论",
+      "short": "两个结合与当代马克思主义",
+      "role": "全书理论总密码",
+      "question": "为什么说习近平新时代中国特色社会主义思想是当代中国马克思主义、二十一世纪马克思主义？",
+      "mnemonic": "1.时代背景 → 2.理论密码：两个结合 → 3.历史地位",
+      "leverageCount": 4,
+      "unlockIds": [
+        "ch01-q03",
+        "ch02-q04",
+        "ch10-q03",
+        "ch10-q04"
+      ]
+    },
+    {
+      "id": "ch00-q02",
+      "moduleId": "M1",
+      "chapterId": "ch00",
+      "chapterTitle": "导论",
+      "short": "科学体系与六个必须坚持",
+      "role": "世界观与方法论总纲",
+      "question": "如何理解习近平新时代中国特色社会主义思想的科学体系（“十个明确”“十四个坚持”“六个必须坚持”）与“两个确立”的决定性意义？",
+      "mnemonic": "1.核心主体与方略 → 2.世界观和方法论 → 3.两个确立",
+      "leverageCount": 0,
+      "unlockIds": []
+    },
+    {
+      "id": "ch01-q02",
+      "moduleId": "M1",
+      "chapterId": "ch01",
+      "chapterTitle": "第一章 新时代坚持和发展中国特色社会主义",
+      "short": "新时代与社会主要矛盾",
+      "role": "历史方位总坐标",
+      "question": "怎样认识我国发展新的历史方位（新时代与社会主要矛盾变化）？",
+      "mnemonic": "1.进入新时代 → 2.社会主要矛盾转化 → 3.两个没有变",
+      "leverageCount": 4,
+      "unlockIds": [
+        "ch01-q01",
+        "ch02-q02",
+        "ch13-q01",
+        "ch16-q01"
+      ]
+    },
+    {
+      "id": "ch01-q04",
+      "moduleId": "M1",
+      "chapterId": "ch01",
+      "chapterTitle": "第一章 新时代坚持和发展中国特色社会主义",
+      "short": "五位一体与四个全面",
+      "role": "总体布局与战略布局",
+      "question": "如何把握统筹推进“五位一体”总体布局和协调推进“四个全面”战略布局的重要意义？",
+      "mnemonic": "1.五位一体总体布局 → 2.四个全面战略布局 → 3.辩证关系与意义",
+      "leverageCount": 1,
+      "unlockIds": [
+        "ch05-q01"
+      ]
+    },
+    {
+      "id": "ch02-q03",
+      "moduleId": "M1",
+      "chapterId": "ch02",
+      "chapterTitle": "第二章 以中国式现代化全面推进中华民族伟大复兴",
+      "short": "中国式现代化特征与本质",
+      "role": "全书中心任务主轴",
+      "question": "怎样理解中国式现代化的中国特色和本质要求？",
+      "mnemonic": "1.五大中国特色 → 2.本质要求（9条） → 3.五大重大原则",
+      "leverageCount": 4,
+      "unlockIds": [
+        "ch02-q01",
+        "ch02-q02",
+        "ch02-q04",
+        "ch15-q03"
+      ]
+    },
+    {
+      "id": "ch03-q01",
+      "moduleId": "M2",
+      "chapterId": "ch03",
+      "chapterTitle": "第三章 坚持党的全面领导",
+      "short": "党的全面领导最大优势",
+      "role": "根本政治保证底座",
+      "question": "如何认识中国最大的国情就是中国共产党的领导？",
+      "mnemonic": "1.最本质特征 → 2.历史与人民检验 → 3.根本政治保证",
+      "leverageCount": 9,
+      "unlockIds": [
+        "ch01-q01",
+        "ch03-q02",
+        "ch05-q03",
+        "ch07-q04",
+        "ch08-q01",
+        "ch08-q04",
+        "ch10-q02",
+        "ch13-q04",
+        "ch17-q01"
+      ]
+    },
+    {
+      "id": "ch03-q03",
+      "moduleId": "M2",
+      "chapterId": "ch03",
+      "chapterTitle": "第三章 坚持党的全面领导",
+      "short": "党中央集中统一与两个维护",
+      "role": "最高政治原则",
+      "question": "如何理解党中央集中统一领导是党的领导的最高原则（含“两个维护”的具体内容）？",
+      "mnemonic": "1.最高原则 → 2.两个维护具体内容 → 3.组织原则保证",
+      "leverageCount": 2,
+      "unlockIds": [
+        "ch03-q02",
+        "ch03-q04"
+      ]
+    },
+    {
+      "id": "ch04-q01",
+      "moduleId": "M2",
+      "chapterId": "ch04",
+      "chapterTitle": "第四章 坚持以人民为中心",
+      "short": "以人民为中心根本立场",
+      "role": "全书价值红线",
+      "question": "为什么说“党的根基在人民、血脉在人民、力量在人民”？",
+      "mnemonic": "1.历史唯物主义依据 → 2.根本政治立场 → 3.传家宝：群众路线",
+      "leverageCount": 5,
+      "unlockIds": [
+        "ch02-q01",
+        "ch04-q02",
+        "ch04-q03",
+        "ch07-q02",
+        "ch11-q01"
+      ]
+    },
+    {
+      "id": "ch04-q04",
+      "moduleId": "M2",
+      "chapterId": "ch04",
+      "chapterTitle": "第四章 坚持以人民为中心",
+      "short": "全体人民共同富裕",
+      "role": "本质要求与奋斗方向",
+      "question": "为什么要推动全体人民共同富裕取得更为明显的实质性进展？",
+      "mnemonic": "1.本质与特征 → 2.科学内涵 → 3.实现路径",
+      "leverageCount": 2,
+      "unlockIds": [
+        "ch06-q04",
+        "ch11-q01"
+      ]
+    },
+    {
+      "id": "ch05-q02",
+      "moduleId": "M2",
+      "chapterId": "ch05",
+      "chapterTitle": "第五章 全面深化改革开放",
+      "short": "全面深化改革总目标",
+      "role": "制度完善与治理现代化",
+      "question": "如何理解全面深化改革总目标？",
+      "mnemonic": "1.完整表述 → 2.两句话有机整体 → 3.时间节点与抓手",
+      "leverageCount": 6,
+      "unlockIds": [
+        "ch03-q04",
+        "ch05-q01",
+        "ch05-q03",
+        "ch05-q04",
+        "ch09-q01",
+        "ch16-q05"
+      ]
+    },
+    {
+      "id": "ch06-q01",
+      "moduleId": "M3",
+      "chapterId": "ch06",
+      "chapterTitle": "第六章 推动高质量发展",
+      "short": "新发展理念与高质量发展",
+      "role": "首要任务核心原理",
+      "question": "如何理解以新发展理念引领高质量发展？",
+      "mnemonic": "1.高质量发展定位 → 2.五大新发展理念 → 3.贯彻要求",
+      "leverageCount": 5,
+      "unlockIds": [
+        "ch06-q04",
+        "ch07-q03",
+        "ch12-q02",
+        "ch13-q03",
+        "ch16-q04"
+      ]
+    },
+    {
+      "id": "ch06-q02",
+      "moduleId": "M3",
+      "chapterId": "ch06",
+      "chapterTitle": "第六章 推动高质量发展",
+      "short": "社会主义基本经济制度",
+      "role": "经济制度基石",
+      "question": "如何理解我国社会主义基本经济制度的新概括及其重大意义？",
+      "mnemonic": "1.三大支柱 → 2.核心原则 → 3.重大意义",
+      "leverageCount": 0,
+      "unlockIds": []
+    },
+    {
+      "id": "ch06-q03",
+      "moduleId": "M3",
+      "chapterId": "ch06",
+      "chapterTitle": "第六章 推动高质量发展",
+      "short": "加快构建新发展格局",
+      "role": "经济战略基点",
+      "question": "如何理解加快构建新发展格局的必然性？",
+      "mnemonic": "1.科学内涵 → 2.战略必然性 → 3.本质与关键",
+      "leverageCount": 3,
+      "unlockIds": [
+        "ch05-q04",
+        "ch06-q04",
+        "ch15-q02"
+      ]
+    },
+    {
+      "id": "ch07-q01",
+      "moduleId": "M3",
+      "chapterId": "ch07",
+      "chapterTitle": "第七章 社会主义现代化建设的教育、科技、人才战略",
+      "short": "教育科技人才一体支撑",
+      "role": "基础性战略性支撑",
+      "question": "如何理解建设教育强国、科技强国、人才强国的内在一致性和相互支撑性？",
+      "mnemonic": "1.战略地位 → 2.三者定位 → 3.内在逻辑",
+      "leverageCount": 3,
+      "unlockIds": [
+        "ch07-q02",
+        "ch07-q03",
+        "ch07-q04"
+      ]
+    },
+    {
+      "id": "ch08-q02",
+      "moduleId": "M3",
+      "chapterId": "ch08",
+      "chapterTitle": "第八章 发展全过程人民民主",
+      "short": "全过程人民民主三特征",
+      "role": "社会主义民主本质属性",
+      "question": "怎样理解全过程人民民主是最广泛、最真实、最管用的民主？",
+      "mnemonic": "1.本质属性 → 2.三最内涵 → 3.特有形式",
+      "leverageCount": 2,
+      "unlockIds": [
+        "ch08-q01",
+        "ch08-q04"
+      ]
+    },
+    {
+      "id": "ch08-q03",
+      "moduleId": "M3",
+      "chapterId": "ch08",
+      "chapterTitle": "第八章 发展全过程人民民主",
+      "short": "人民当家作主制度体系",
+      "role": "政治制度四梁八柱",
+      "question": "如何健全人民当家作主的制度体系？",
+      "mnemonic": "1.1项根本政治制度 → 2.3项基本政治制度 → 3.完善方向",
+      "leverageCount": 1,
+      "unlockIds": [
+        "ch08-q01"
+      ]
+    },
+    {
+      "id": "ch09-q02",
+      "moduleId": "M3",
+      "chapterId": "ch09",
+      "chapterTitle": "第九章 全面依法治国",
+      "short": "中国特色社会主义法治道路",
+      "role": "全面依法治国唯一正道",
+      "question": "如何理解中国特色社会主义法治道路是全面依法治国的唯一正确道路？",
+      "mnemonic": "1.核心要义 → 2.五大原则 → 3.与西方法治本质区别",
+      "leverageCount": 2,
+      "unlockIds": [
+        "ch09-q01",
+        "ch09-q04"
+      ]
+    },
+    {
+      "id": "ch09-q03",
+      "moduleId": "M3",
+      "chapterId": "ch09",
+      "chapterTitle": "第九章 全面依法治国",
+      "short": "中国特色社会主义法治体系",
+      "role": "依法治国总抓手五大体系",
+      "question": "如何建设和完善中国特色社会主义法治体系？",
+      "mnemonic": "1.总抓手与本质 → 2.五大子体系 → 3.立法关键",
+      "leverageCount": 1,
+      "unlockIds": [
+        "ch09-q04"
+      ]
+    },
+    {
+      "id": "ch10-q01",
+      "moduleId": "M3",
+      "chapterId": "ch10",
+      "chapterTitle": "第十章 建设社会主义文化强国",
+      "short": "文化自信深沉力量",
+      "role": "精神命脉与文化根基",
+      "question": "为什么说文化自信是一个国家、一个民族发展中最基本、最深沉、最持久的力量？",
+      "mnemonic": "1.文化强国关键 → 2.三大底气来源 → 3.实践落脚",
+      "leverageCount": 5,
+      "unlockIds": [
+        "ch01-q03",
+        "ch10-q02",
+        "ch10-q03",
+        "ch10-q04",
+        "ch10-q05"
+      ]
+    },
+    {
+      "id": "ch11-q02",
+      "moduleId": "M3",
+      "chapterId": "ch11",
+      "chapterTitle": "第十一章 以保障和改善民生为重点加强社会建设",
+      "short": "保障和改善民生着力点",
+      "role": "民生建设实操骨架",
+      "question": "保障和改善民生应重点从哪些方面着手？",
+      "mnemonic": "1.收入与就业 → 2.社保与健康 → 3.一老一小与住房",
+      "leverageCount": 2,
+      "unlockIds": [
+        "ch04-q02",
+        "ch11-q01"
+      ]
+    },
+    {
+      "id": "ch11-q03",
+      "moduleId": "M3",
+      "chapterId": "ch11",
+      "chapterTitle": "第十一章 以保障和改善民生为重点加强社会建设",
+      "short": "共建共治共享社会治理",
+      "role": "基层治理现代化格局",
+      "question": "为什么在推进社会治理现代化过程中要坚持共建共治共享？",
+      "mnemonic": "1.格局内涵 → 2.体制与主体 → 3.四大治理结合",
+      "leverageCount": 0,
+      "unlockIds": []
+    },
+    {
+      "id": "ch12-q01",
+      "moduleId": "M3",
+      "chapterId": "ch12",
+      "chapterTitle": "第十二章 建设社会主义生态文明",
+      "short": "生态兴则文明兴与两山理念",
+      "role": "生态文明核心辩证法",
+      "question": "如何理解“生态兴则文明兴”及“绿水青山就是金山银山”？",
+      "mnemonic": "1.战略地位 → 2.两山理念与自然观 → 3.我国实际行动",
+      "leverageCount": 3,
+      "unlockIds": [
+        "ch10-q05",
+        "ch12-q02",
+        "ch12-q03"
+      ]
+    },
+    {
+      "id": "ch13-q02",
+      "moduleId": "M4",
+      "chapterId": "ch13",
+      "chapterTitle": "第十三章 维护和塑造国家安全",
+      "short": "总体国家安全观丰富内涵",
+      "role": "安全底线总遵循",
+      "question": "如何理解总体国家安全观的丰富内涵？",
+      "mnemonic": "1.五大要素 → 2.系统布局 → 3.治本之策",
+      "leverageCount": 7,
+      "unlockIds": [
+        "ch07-q03",
+        "ch13-q01",
+        "ch13-q03",
+        "ch13-q04",
+        "ch14-q01",
+        "ch16-q02",
+        "ch16-q04"
+      ]
+    },
+    {
+      "id": "ch14-q02",
+      "moduleId": "M4",
+      "chapterId": "ch14",
+      "chapterTitle": "第十四章 建设巩固国防和强大人民军队",
+      "short": "新时代强军目标",
+      "role": "强军兴军战略指向",
+      "question": "如何理解党在新时代的强军目标？",
+      "mnemonic": "1.三句话核心 → 2.长远目标 → 3.内在统一",
+      "leverageCount": 2,
+      "unlockIds": [
+        "ch14-q01",
+        "ch14-q04"
+      ]
+    },
+    {
+      "id": "ch14-q03",
+      "moduleId": "M4",
+      "chapterId": "ch14",
+      "chapterTitle": "第十四章 建设巩固国防和强大人民军队",
+      "short": "党对人民军队绝对领导",
+      "role": "建军之本与强军之魂",
+      "question": "为什么必须坚持党对人民军队的绝对领导？",
+      "mnemonic": "1.建军之本强军之魂 → 2.制度体系保证 → 3.历史证明",
+      "leverageCount": 1,
+      "unlockIds": [
+        "ch14-q04"
+      ]
+    },
+    {
+      "id": "ch15-q01",
+      "moduleId": "M4",
+      "chapterId": "ch15",
+      "chapterTitle": "第十五章 坚持“一国两制”和推进祖国完全统一",
+      "short": "一国与两制准确关系",
+      "role": "港澳台方针根本原则",
+      "question": "如何准确把握“一国”和“两制”的关系？",
+      "mnemonic": "1.根本宗旨与最佳制度 → 2.根与本的关系 → 3.管治权与自治权统一",
+      "leverageCount": 2,
+      "unlockIds": [
+        "ch15-q02",
+        "ch15-q03"
+      ]
+    },
+    {
+      "id": "ch16-q03",
+      "moduleId": "M4",
+      "chapterId": "ch16",
+      "chapterTitle": "第十六章 中国特色大国外交和推动构建人类命运共同体",
+      "short": "构建人类命运共同体",
+      "role": "外交思想核心理念",
+      "question": "如何理解构建人类命运共同体是世界各国人民前途所在？",
+      "mnemonic": "1.总目标与时代之问 → 2.五个世界目标 → 3.价值基础与重要依托",
+      "leverageCount": 5,
+      "unlockIds": [
+        "ch12-q03",
+        "ch16-q01",
+        "ch16-q02",
+        "ch16-q04",
+        "ch16-q05"
+      ]
+    },
+    {
+      "id": "ch17-q02",
+      "moduleId": "M4",
+      "chapterId": "ch17",
+      "chapterTitle": "第十七章 全面从严治党",
+      "short": "把党的政治建设摆在首位",
+      "role": "党的根本性建设",
+      "question": "为什么要把党的政治建设摆在首位？",
+      "mnemonic": "1.根本性建设 → 2.统领作用 → 3.首要任务",
+      "leverageCount": 1,
+      "unlockIds": [
+        "ch17-q03"
+      ]
+    },
+    {
+      "id": "ch17-q04",
+      "moduleId": "M4",
+      "chapterId": "ch17",
+      "chapterTitle": "第十七章 全面从严治党",
+      "short": "伟大自我革命第二个答案",
+      "role": "跳出历史周期率密钥",
+      "question": "如何理解以伟大自我革命引领伟大社会革命？",
+      "mnemonic": "1.历史周期率两个答案 → 2.自我革命四大能力 → 3.辩证统一",
+      "leverageCount": 3,
+      "unlockIds": [
+        "ch04-q03",
+        "ch17-q01",
+        "ch17-q03"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "source": "ch00-q01",
+      "target": "ch00-q02",
+      "label": "凝练为科学体系",
+      "type": "causal"
+    },
+    {
+      "source": "ch00-q02",
+      "target": "ch01-q02",
+      "label": "立足新时代坐标",
+      "type": "hierarchy"
+    },
+    {
+      "source": "ch01-q02",
+      "target": "ch01-q04",
+      "label": "展开总体战略布局",
+      "type": "hierarchy"
+    },
+    {
+      "source": "ch01-q04",
+      "target": "ch02-q03",
+      "label": "聚焦中国式现代化",
+      "type": "mainline"
+    },
+    {
+      "source": "ch00-q01",
+      "target": "ch10-q01",
+      "label": "第二个结合筑牢文化自信",
+      "type": "causal"
+    },
+    {
+      "source": "ch03-q01",
+      "target": "ch03-q03",
+      "label": "最高政治原则",
+      "type": "hierarchy"
+    },
+    {
+      "source": "ch03-q01",
+      "target": "ch09-q02",
+      "label": "社会主义法治之魂",
+      "type": "causal"
+    },
+    {
+      "source": "ch03-q01",
+      "target": "ch14-q03",
+      "label": "党对军队绝对领导",
+      "type": "causal"
+    },
+    {
+      "source": "ch03-q01",
+      "target": "ch17-q02",
+      "label": "政治建设统领党建",
+      "type": "causal"
+    },
+    {
+      "source": "ch04-q01",
+      "target": "ch04-q04",
+      "label": "推进共同富裕",
+      "type": "support"
+    },
+    {
+      "source": "ch04-q01",
+      "target": "ch08-q02",
+      "label": "政治上人民当家作主",
+      "type": "support"
+    },
+    {
+      "source": "ch04-q01",
+      "target": "ch11-q02",
+      "label": "社会上保障改善民生",
+      "type": "support"
+    },
+    {
+      "source": "ch04-q01",
+      "target": "ch13-q02",
+      "label": "以人民安全为宗旨",
+      "type": "support"
+    },
+    {
+      "source": "ch05-q02",
+      "target": "ch06-q02",
+      "label": "完善基本经济制度",
+      "type": "support"
+    },
+    {
+      "source": "ch05-q02",
+      "target": "ch11-q03",
+      "label": "社会治理现代化",
+      "type": "support"
+    },
+    {
+      "source": "ch02-q03",
+      "target": "ch06-q01",
+      "label": "首要任务：高质量发展",
+      "type": "mainline"
+    },
+    {
+      "source": "ch02-q03",
+      "target": "ch07-q01",
+      "label": "科教人才战略支撑",
+      "type": "mainline"
+    },
+    {
+      "source": "ch02-q03",
+      "target": "ch12-q01",
+      "label": "人与自然和谐共生",
+      "type": "mainline"
+    },
+    {
+      "source": "ch02-q03",
+      "target": "ch16-q03",
+      "label": "走和平发展道路",
+      "type": "mainline"
+    },
+    {
+      "source": "ch06-q01",
+      "target": "ch06-q03",
+      "label": "构建新发展格局",
+      "type": "support"
+    },
+    {
+      "source": "ch06-q01",
+      "target": "ch07-q01",
+      "label": "创新驱动科技自立",
+      "type": "support"
+    },
+    {
+      "source": "ch06-q01",
+      "target": "ch12-q01",
+      "label": "绿色转型双碳协同",
+      "type": "support"
+    },
+    {
+      "source": "ch08-q02",
+      "target": "ch08-q03",
+      "label": "制度体系保障民主",
+      "type": "hierarchy"
+    },
+    {
+      "source": "ch09-q02",
+      "target": "ch09-q03",
+      "label": "五大法治体系总抓手",
+      "type": "hierarchy"
+    },
+    {
+      "source": "ch13-q02",
+      "target": "ch14-q02",
+      "label": "强军保障国家安全",
+      "type": "cross_progress"
+    },
+    {
+      "source": "ch13-q02",
+      "target": "ch16-q03",
+      "label": "统筹国内国际两个大局",
+      "type": "cross_progress"
+    },
+    {
+      "source": "ch15-q01",
+      "target": "ch02-q03",
+      "label": "祖国完全统一民族复兴",
+      "type": "cross_progress"
+    },
+    {
+      "source": "ch17-q02",
+      "target": "ch17-q04",
+      "label": "引领伟大自我革命",
+      "type": "causal"
+    },
+    {
+      "source": "ch17-q04",
+      "target": "ch03-q01",
+      "label": "跳出周期率永葆执政力",
+      "type": "causal"
+    }
+  ]
+}

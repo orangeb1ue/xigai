@@ -58,9 +58,9 @@
         </div>
         <div class="kpi-row">
           <div class="kpi">
-            <div class="kpi-label">核心必背大题（36题）</div>
-            <div class="kpi-val"><span id="kpiCoreMastered">0</span> / 36</div>
-            <div class="kpi-sub">全书 69 题已稳握 <strong id="kpiAllMastered">0</strong> / 69</div>
+            <div class="kpi-label">🧱 底层必背原子核（29核）</div>
+            <div class="kpi-val"><span id="kpiCoreMastered">0</span> / 29</div>
+            <div class="kpi-sub">已解锁拼装题 <strong id="kpiUnlockedComp">0</strong> / 40 · 全书稳握 <strong id="kpiAllMastered">0</strong> / 69</div>
           </div>
           <div class="kpi">
             <div class="kpi-label">跨章实战演练（10套）</div>
@@ -98,6 +98,7 @@
           </div>
           <div class="mode-group" id="graphLayoutTabs">
             <button class="chip active" data-layout="spine">逻辑骨架视图</button>
+            <button class="chip" data-layout="atoms">🧱 原子核骨干网（29核）</button>
             <button class="chip" data-layout="web">跨章星图视图</button>
           </div>
         </div>
@@ -184,7 +185,12 @@
 
       <div class="card toolbar-card" style="padding:10px 16px;">
         <div class="toolbar-right">
-          <span class="text-xs muted" style="font-weight:700;">主动回忆强度：</span>
+          <div class="recall-switcher" id="essayLayerGroup">
+            <button class="recall-btn active" data-layer="ALL">全部 (69)</button>
+            <button class="recall-btn" data-layer="atom">🧱 底层原子核 (29)</button>
+            <button class="recall-btn" data-layer="composite">🧩 上层拼装题 (40)</button>
+          </div>
+          <span class="text-xs muted" style="font-weight:700;">回忆强度：</span>
           <div class="recall-switcher" id="recallLevelGroup">
             <button class="recall-btn" data-level="1" title="快捷键 1">① 一级骨架盲背</button>
             <button class="recall-btn active" data-level="2" title="快捷键 2">② 二级关键词挖空</button>

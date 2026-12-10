@@ -134,9 +134,222 @@ function resetView() {
   applyTransform();
 }
 
+let selectedAtomId = 'ch02-q03';
+
+function renderAtomInspector(atomId) {
+  const panel = $('graphInspector');
+  const net = state.data.atomNetwork;
+  if (!panel || !net) return;
+  const a = net.nodes.find((n) => n.id === atomId) || net.nodes[0];
+  if (!a) return;
+  const q = state.data.textbookReviewBank.questions.find((x) => x.id === a.id);
+  const mod = state.data.macroArchitecture.modules.find((m) => m.id === a.moduleId);
+  const color = mod?.color || '#c81e1e';
+  const st = state.progress.reviewMastery[a.id] || 'unstarted';
+
+  const connectedEdges = net.edges.filter((e) => e.source === a.id || e.target === a.id);
+  const nodeMap = new Map(net.nodes.map((n) => [n.id, n]));
+
+  panel.innerHTML = `
+    <div>
+      <div class="q-badges" style="margin-bottom:5px;">
+        <span class="pill pill-atom">🧱 底层必背原子核</span>
+        <span class="pill" style="background:${color}1c;color:${color};">${escHtml(a.chapterTitle)}</span>
+        <span class="pill ${st === 'mastered' ? 'pill-green' : st === 'fuzzy' ? 'pill-amber' : 'pill-gray'}">${st === 'mastered' ? '✓ 已稳握' : st === 'fuzzy' ? '△ 模糊' : '○ 待背'}</span>
+      </div>
+      <h3 style="margin:4px 0 4px;font-size:15.5px;">${escHtml(a.short)}</h3>
+      <p class="text-xs muted" style="margin:0 0 6px;">定位：${escHtml(a.role)} · 口诀：${escHtml(a.mnemonic || '')}</p>
+      <p class="text-xs" style="margin:0;">原题：${escHtml(a.question)}</p>
+    </div>
+
+    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+      <button class="btn btn-xs btn-primary" id="insAtomStudy">去背这 1 核 →</button>
+      <button class="btn btn-xs btn-amber" id="insAtomText">📖 右侧展开教材原文</button>
+    </div>
+
+    <div class="inspector-section">
+      <div class="inspector-section-title"><span>⚡ 背透本核可拼装的衍生大题</span><span>${(q?.unlocks || []).length} 题</span></div>
+      ${q?.unlocks?.length ? `
+        <div class="inspector-list">
+          ${q.unlocks.map((u) => `<button class="inspector-link-item" data-go-q="${u.id}">🧩 [${escHtml(u.chapterTitle)}] ${escHtml(u.question)}</button>`).join('')}
+        </div>
+      ` : `<div class="text-xs muted">本章核心独立母题，直接用于简答/论述踩分。</div>`}
+    </div>
+
+    ${connectedEdges.length ? `
+      <div class="inspector-section">
+        <div class="inspector-section-title"><span>🔗 大网中的关联原子核</span><span>${connectedEdges.length} 条</span></div>
+        <div class="inspector-list">
+          ${connectedEdges.map((e) => {
+            const otherId = e.source === a.id ? e.target : e.source;
+            const other = nodeMap.get(otherId);
+            if (!other) return '';
+            const dir = e.source === a.id ? '→' : '←';
+            return `<button class="inspector-link-item" data-pick-atom="${other.id}">
+              <strong>${dir} ${escHtml(other.short)}</strong>
+              <div class="text-xs muted">${escHtml(e.label)}（${escHtml(other.chapterTitle)}）</div>
+            </button>`;
+          }).join('')}
+        </div>
+      </div>
+    ` : ''}
+  `;
+
+  $('insAtomStudy')?.addEventListener('click', () => nav.jumpToEssay(a.id));
+  $('insAtomText')?.addEventListener('click', () => {
+    const firstEv = (q?.textbookEvidence || [])[0];
+    nav.openTextbook({
+      chunkId: firstEv?.chunkId,
+      chapterId: a.chapterId,
+      pageRef: firstEv?.pageRef || '',
+      excerpt: firstEv?.excerpt || a.question,
+      sourceLabel: `底层原子核「${a.short}」· 教材原文`,
+    });
+  });
+  panel.querySelectorAll('[data-go-q]').forEach((b) => b.addEventListener('click', () => nav.jumpToEssay(b.dataset.goQ)));
+  panel.querySelectorAll('[data-pick-atom]').forEach((b) => {
+    b.addEventListener('click', () => {
+      selectedAtomId = b.dataset.pickAtom;
+      renderKnowledgeGraph();
+      renderAtomInspector(selectedAtomId);
+    });
+  });
+}
+
+function renderAtomNetworkGraph(svg) {
+  const net = state.data.atomNetwork;
+  if (!net) return;
+  const viewW = 1180, viewH = 560;
+  svg.setAttribute('viewBox', `0 0 ${viewW} ${viewH}`);
+
+  const modColors = { M1: '#c81e1e', M2: '#d95d16', M3: '#1d4ed8', M4: '#047857' };
+  const relColors = { mainline: '#dc2626', causal: '#9333ea', support: '#2563eb', cross_progress: '#0891b2', hierarchy: '#64748b' };
+
+  // Compute clean non-overlapping positions across 5 columns: M1 | M2 | M3a | M3b | M4
+  const pos = new Map();
+  const colXs = { M1: 112, M2: 342, M3a: 576, M3b: 806, M4: 1052 };
+  const headers = [
+    { x: 112, label: 'M1 总 · 思想旗帜 (5核)', color: modColors.M1 },
+    { x: 342, label: 'M2 魂 · 核心立场 (5核)', color: modColors.M2 },
+    { x: 691, label: 'M3 体 · 五位一体与科教支撑 (12核)', color: modColors.M3 },
+    { x: 1052, label: 'M4 保 · 底线与自我革命 (7核)', color: modColors.M4 },
+  ];
+
+  const byMod = { M1: [], M2: [], M3: [], M4: [] };
+  net.nodes.forEach((n) => byMod[n.moduleId]?.push(n));
+
+  const placeCol = (arr, x) => {
+    const top = 66, bot = 532;
+    const step = arr.length > 1 ? (bot - top) / (arr.length - 1) : 0;
+    arr.forEach((n, i) => {
+      pos.set(n.id, { x, y: arr.length === 1 ? 280 : top + i * step, w: 196, h: 48 });
+    });
+  };
+  placeCol(byMod.M1, colXs.M1);
+  placeCol(byMod.M2, colXs.M2);
+  placeCol(byMod.M3.slice(0, 6), colXs.M3a);
+  placeCol(byMod.M3.slice(6), colXs.M3b);
+  placeCol(byMod.M4, colXs.M4);
+
+  // Highlight selected atom + its direct neighbors
+  const hiNodes = new Set([selectedAtomId]);
+  const hiEdges = new Set();
+  net.edges.forEach((e, idx) => {
+    if (e.source === selectedAtomId || e.target === selectedAtomId) {
+      hiEdges.add(idx);
+      hiNodes.add(e.source);
+      hiNodes.add(e.target);
+    }
+  });
+  const modFilterActive = focusModule !== 'ALL';
+
+  let defs = `<defs>`;
+  Object.entries(relColors).forEach(([k, col]) => {
+    defs += `<marker id="atom-arr-${k}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="${col}" /></marker>`;
+  });
+  defs += `</defs>`;
+
+  let headerSvg = '';
+  headers.forEach((h) => {
+    headerSvg += `<text x="${h.x}" y="26" text-anchor="middle" fill="${h.color}" font-size="13" font-weight="800">${escHtml(h.label)}</text>`;
+  });
+
+  let edgesSvg = '';
+  net.edges.forEach((e, idx) => {
+    const p1 = pos.get(e.source);
+    const p2 = pos.get(e.target);
+    if (!p1 || !p2) return;
+    const isHi = hiEdges.has(idx);
+    const col = relColors[e.type] || '#64748b';
+    const op = isHi ? 0.92 : 0.16;
+    const sw = isHi ? 2.4 : 1.2;
+    const midX = (p1.x + p2.x) / 2;
+    const midY = (p1.y + p2.y) / 2 + (p1.x === p2.x ? 0 : -22);
+    const d = p1.x === p2.x
+      ? `M ${p1.x} ${p1.y + 24} L ${p2.x} ${p2.y - 24}`
+      : `M ${p1.x} ${p1.y} Q ${midX} ${midY}, ${p2.x} ${p2.y}`;
+    edgesSvg += `<path d="${d}" fill="none" stroke="${col}" stroke-width="${sw}" opacity="${op}" ${isHi ? `marker-end="url(#atom-arr-${e.type})"` : ''} />`;
+  });
+
+  let nodesSvg = '';
+  net.nodes.forEach((n) => {
+    const p = pos.get(n.id);
+    if (!p) return;
+    const col = modColors[n.moduleId] || '#1d4ed8';
+    const isSel = n.id === selectedAtomId;
+    const isNeighbor = hiNodes.has(n.id);
+    const mastered = state.progress.reviewMastery[n.id] === 'mastered';
+    const op = modFilterActive ? (n.moduleId === focusModule ? 1 : 0.2) : (isNeighbor ? 1 : 0.48);
+    const fill = isSel ? col : 'var(--graph-node-bg)';
+    const txtCol = isSel ? '#ffffff' : 'var(--text)';
+    const subCol = isSel ? 'rgba(255,255,255,0.88)' : 'var(--muted)';
+    const titleStr = n.short.length > 11 ? n.short.slice(0, 11) + '…' : n.short;
+
+    nodesSvg += `
+      <g class="kg-atom-node" data-atom-id="${n.id}" opacity="${op}" style="cursor:pointer;">
+        <rect x="${p.x - p.w / 2}" y="${p.y - p.h / 2}" width="${p.w}" height="${p.h}" rx="9" fill="${fill}" stroke="${mastered ? '#059669' : col}" stroke-width="${isSel ? 2.8 : mastered ? 2 : 1.3}"/>
+        <text x="${p.x - p.w / 2 + 10}" y="${p.y - 3}" fill="${txtCol}" font-size="11.5" font-weight="700">${mastered ? '✓ ' : '🧱 '}${escHtml(titleStr)}</text>
+        <text x="${p.x - p.w / 2 + 10}" y="${p.y + 13}" fill="${subCol}" font-size="9.5">${escHtml(n.chapterTitle)} · 可拼 ${n.leverageCount} 题</text>
+      </g>
+    `;
+  });
+
+  svg.innerHTML = `${defs}<g id="graphZoomLayer" transform="translate(${panX}, ${panY}) scale(${scale})">${headerSvg}${edgesSvg}${nodesSvg}</g>`;
+
+  const tooltip = $('graphTooltip');
+  const viewport = $('graphViewport');
+  const nodeMap = new Map(net.nodes.map((n) => [n.id, n]));
+
+  svg.querySelectorAll('.kg-atom-node').forEach((el) => {
+    const aid = el.getAttribute('data-atom-id');
+    const n = nodeMap.get(aid);
+    el.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      selectedAtomId = aid;
+      renderKnowledgeGraph();
+      renderAtomInspector(aid);
+    });
+    el.addEventListener('mouseenter', (ev) => {
+      if (!n || !tooltip) return;
+      const rect = viewport.getBoundingClientRect();
+      tooltip.style.left = `${Math.min(rect.width - 290, Math.max(10, ev.clientX - rect.left + 14))}px`;
+      tooltip.style.top = `${Math.min(rect.height - 110, Math.max(10, ev.clientY - rect.top + 12))}px`;
+      tooltip.innerHTML = `<strong>🧱 ${escHtml(n.short)}</strong><div class="text-xs muted" style="margin-bottom:4px;">${escHtml(n.role)} · 可拼装 ${n.leverageCount} 道衍生大题</div><div>${escHtml(n.question)}</div>`;
+      tooltip.classList.remove('hidden');
+    });
+    el.addEventListener('mouseleave', () => tooltip?.classList.add('hidden'));
+  });
+
+  renderLegend();
+}
+
 export function renderKnowledgeGraph() {
   const svg = $('knowledgeGraphSvg');
   if (!svg || !state.data?.knowledgeGraph) return;
+  if (graphLayout === 'atoms') {
+    renderAtomNetworkGraph(svg);
+    return;
+  }
 
   const graph = state.data.knowledgeGraph;
   const { pos, viewW, viewH } = computeNodePositions();
@@ -488,15 +701,27 @@ export function renderInspector(nodeId) {
     </div>
 
     <div class="inspector-section">
-      <div class="inspector-section-title"><span>本章课后思考题（点击直达）</span><span>${chQs.length} 题</span></div>
+      <div class="inspector-section-title"><span>🧱 本章底层必背原子核（先背透）</span><span>${chQs.filter((q) => q.layer === 'atom').length} 核</span></div>
       <div class="inspector-list">
-        ${chQs.map((q) => {
+        ${chQs.filter((q) => q.layer === 'atom').map((q) => {
           const st = state.progress.reviewMastery[q.id];
-          const badge = st === 'mastered' ? '✓' : st === 'fuzzy' ? '△' : '○';
-          return `<button class="inspector-link-item" data-go-q="${q.id}">${badge} ${escHtml(q.question)}</button>`;
+          const badge = st === 'mastered' ? '✓' : st === 'fuzzy' ? '△' : '🧱';
+          return `<button class="inspector-link-item" style="border-left:3px solid var(--red);" data-go-q="${q.id}">${badge} <strong>${escHtml(q.atomShortName || q.question)}</strong> <span class="muted text-xs">(可拼${q.leverageCount || 0}题)</span></button>`;
         }).join('')}
       </div>
     </div>
+    ${chQs.some((q) => q.layer === 'composite') ? `
+      <div class="inspector-section">
+        <div class="inspector-section-title"><span>🧩 本章上层拼装题（看配方推导）</span><span>${chQs.filter((q) => q.layer === 'composite').length} 题</span></div>
+        <div class="inspector-list">
+          ${chQs.filter((q) => q.layer === 'composite').map((q) => {
+            const st = state.progress.reviewMastery[q.id];
+            const badge = st === 'mastered' ? '✓' : '🧩';
+            return `<button class="inspector-link-item" data-go-q="${q.id}">${badge} ${escHtml(q.question)}</button>`;
+          }).join('')}
+        </div>
+      </div>
+    ` : ''}
 
     ${chConcepts.length ? `
       <div class="inspector-section">
@@ -574,6 +799,8 @@ function bindGraphControlsOnce() {
       document.querySelectorAll('#graphLayoutTabs .chip').forEach((x) => x.classList.toggle('active', x === b));
       resetView();
       renderKnowledgeGraph();
+      if (graphLayout === 'atoms') renderAtomInspector(selectedAtomId);
+      else renderInspector(selectedNodeId);
     });
   });
 
@@ -623,9 +850,14 @@ export function renderArchitecture() {
   bindGraphControlsOnce();
 
   const allQs = state.data.textbookReviewBank.questions;
-  const coreQs = allQs.filter((q) => q.tier === '核心必背');
+  const atomQs = allQs.filter((q) => q.layer === 'atom');
+  const compQs = allQs.filter((q) => q.layer === 'composite');
+  const coreQs = atomQs.length ? atomQs : allQs.filter((q) => q.tier === '核心必背');
   const coreMastered = coreQs.filter((q) => state.progress.reviewMastery[q.id] === 'mastered').length;
   const coreFuzzy = coreQs.filter((q) => state.progress.reviewMastery[q.id] === 'fuzzy').length;
+  const unlockedComps = compQs.filter((q) =>
+    (q.assemblyFormula?.atomIds || []).every((aid) => state.progress.reviewMastery[aid] === 'mastered')
+  ).length;
   const allMastered = allQs.filter((q) => state.progress.reviewMastery[q.id] === 'mastered').length;
 
   const answered = state.progress.mcq.answered || {};
@@ -655,6 +887,7 @@ export function renderArchitecture() {
   $('dashReadiness').textContent = `${readiness}%`;
   $('dashReadinessBar').style.width = `${readiness}%`;
   $('kpiCoreMastered').textContent = coreMastered;
+  if ($('kpiUnlockedComp')) $('kpiUnlockedComp').textContent = unlockedComps;
   $('kpiAllMastered').textContent = allMastered;
   $('kpiDrillDone').textContent = drillIdsDone.length;
   $('kpiDrillAvg').textContent = drillIdsDone.length ? `${drillAvg}%` : '--';
@@ -664,13 +897,14 @@ export function renderArchitecture() {
   $('kpiWrong').textContent = (state.progress.mcq.wrongIds || []).length;
 
   const smartBtn = $('btnSmartGo');
-  if (coreMastered < 36) {
-    $('dashNextAction').textContent = `主攻大题（80%权重）：还有 ${36 - coreMastered} 道「核心必背」待稳握，推荐用专注单题模式 + 三级主动回忆攻克！`;
-    smartBtn.textContent = '攻克核心必背大题 →';
+  if (coreMastered < coreQs.length) {
+    $('dashNextAction').textContent = `先攻底层原子核（29核覆盖全书18单元）：还剩 ${coreQs.length - coreMastered} 核待稳握，背透它们就能自动解锁全部 40 道上层拼装题！`;
+    smartBtn.textContent = '专攻 29 道底层原子核 →';
     smartBtn.onclick = () => {
       state.essayMod = 'ALL';
       state.essayCh = 'ALL';
-      state.essayTier = '核心必背';
+      state.essayTier = 'ALL';
+      state.essayLayer = 'atom';
       state.focusMode = true;
       nav.switchView('essays');
     };

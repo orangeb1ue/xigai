@@ -17,6 +17,7 @@ function buildHash() {
     if (state.essayMod && state.essayMod !== 'ALL') p.set('mod', state.essayMod);
     if (state.essayCh && state.essayCh !== 'ALL') p.set('ch', state.essayCh);
     if (state.essayTier && state.essayTier !== 'ALL') p.set('tier', state.essayTier);
+    if (state.essayLayer && state.essayLayer !== 'ALL') p.set('layer', state.essayLayer);
     if (state.essayTargetId) p.set('q', state.essayTargetId);
   } else if (state.currentView === 'drill') {
     if (state.drillType && state.drillType !== 'ALL') p.set('type', state.drillType);
@@ -101,6 +102,7 @@ function applyHashRoute() {
     state.essayMod = p.get('mod') || 'ALL';
     state.essayCh = p.get('ch') || 'ALL';
     state.essayTier = p.get('tier') || 'ALL';
+    state.essayLayer = p.get('layer') || 'ALL';
     state.essayTargetId = p.get('q') || null;
     switchView('essays', { skipHistory: true });
   } else if (targetView === 'drill') {
@@ -141,6 +143,7 @@ nav.jumpToEssay = (qid) => {
   state.essayMod = 'ALL';
   state.essayCh = 'ALL';
   state.essayTier = 'ALL';
+  state.essayLayer = 'ALL';
   state.essayQuery = '';
   if ($('essaySearchInput')) $('essaySearchInput').value = '';
   state.essayTargetId = qid;
@@ -257,6 +260,16 @@ async function bootstrap() {
     state.essayQuery = e.target.value.trim();
     state.focusCursor = 0;
     renderEssays();
+  });
+
+  document.querySelectorAll('#essayLayerGroup .recall-btn').forEach((b) => {
+    b.addEventListener('click', () => {
+      state.essayLayer = b.dataset.layer;
+      state.essayTargetId = null;
+      state.focusCursor = 0;
+      syncUrl(false);
+      renderEssays();
+    });
   });
 
   document.querySelectorAll('#recallLevelGroup .recall-btn').forEach((b) => {

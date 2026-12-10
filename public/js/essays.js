@@ -75,6 +75,7 @@ export function getFilteredEssays() {
   let list = state.data.textbookReviewBank.questions.slice();
   if (state.essayMod !== 'ALL') list = list.filter((q) => q.moduleId === state.essayMod);
   if (state.essayCh !== 'ALL') list = list.filter((q) => q.chapterId === state.essayCh);
+  if (state.essayLayer && state.essayLayer !== 'ALL') list = list.filter((q) => q.layer === state.essayLayer);
   if (state.essayTier === 'PRIORITY') {
     list = list.filter((q) => state.progress.reviewMastery[q.id] !== 'mastered');
     // Sort fuzzy & 核心必背 first
@@ -120,6 +121,9 @@ function buildEssayCard(q) {
     <div class="essay-head">
       <div>
         <div class="q-badges">
+          ${q.layer === 'atom'
+            ? `<span class="pill pill-atom">🧱 底层必背原子核 · 可拼 ${q.leverageCount || 0} 题</span>`
+            : `<span class="pill pill-comp">🧩 上层拼装题（${(q.assemblyFormula?.atoms || []).length}核组合）</span>`}
           <span class="pill ${tierPill}">${escHtml(q.tier)}</span>
           <span class="pill pill-blue">${escHtml(q.chapterTitle)}</span>
           <span class="pill pill-gray">${escHtml(q.examType)}</span>
@@ -131,6 +135,31 @@ function buildEssayCard(q) {
         <button class="btn btn-xs btn-ghost btn-reveal-card">${isLevel1 ? '揭晓完整答案' : '显隐本题挖空'}</button>
       </div>
     </div>
+
+    ${q.layer === 'composite' && q.assemblyFormula ? `
+      <div class="formula-box">
+        <div class="formula-head">
+          <span>🧩 考场拼装配方（不用从头死背，用已背底层原子核直接组装）</span>
+          <span class="text-xs muted">点击任意原子核积木直达背诵</span>
+        </div>
+        <div class="formula-chain">
+          ${q.assemblyFormula.atoms.map((a, idx) => {
+            const mastered = state.progress.reviewMastery[a.id] === 'mastered';
+            return `${idx > 0 ? '<span class="formula-plus">+</span>' : ''}<button class="formula-brick ${mastered ? 'mastered' : ''}" data-jump-q="${a.id}" title="点击直达底层原子核：${escHtml(a.short)}">${mastered ? '✓ ' : '🧱 '}${escHtml(a.chapterTitle)} · ${escHtml(a.short)}</button>`;
+          }).join('')}
+        </div>
+        <div class="formula-hook"><strong>🔧 现实行动抓手 / 延伸：</strong>${escHtml(q.assemblyFormula.actionHook)}</div>
+      </div>
+    ` : ''}
+
+    ${q.layer === 'atom' && q.unlocks?.length ? `
+      <div class="leverage-box">
+        <div style="font-weight:700;color:var(--red);margin-bottom:5px;">🧱 底层核心定位：${escHtml(q.atomRole || '')}（背透这 1 核，可直接拼装以下 ${q.unlocks.length} 道衍生大题）</div>
+        <div style="display:flex;flex-wrap:wrap;gap:5px;">
+          ${q.unlocks.map((u) => `<button class="ch-link-pill" data-jump-q="${u.id}" title="${escHtml(u.question)}">🧩 ${escHtml(u.chapterTitle)} · ${escHtml(u.question.slice(0, 14))}…</button>`).join('')}
+        </div>
+      </div>
+    ` : ''}
 
     <div class="mnemonic-banner">
       <div><strong>🔑 一级答题骨架口诀：</strong>${escHtml(q.mnemonic || '按思维导图主干展开')}</div>
@@ -286,6 +315,7 @@ function buildEssayCard(q) {
 
 export function renderEssays() {
   document.querySelectorAll('#essayModuleTabs .chip').forEach((b) => b.classList.toggle('active', b.dataset.mod === state.essayMod));
+  document.querySelectorAll('#essayLayerGroup .recall-btn').forEach((b) => b.classList.toggle('active', b.dataset.layer === state.essayLayer));
   document.querySelectorAll('#recallLevelGroup .recall-btn').forEach((b) => b.classList.toggle('active', Number(b.dataset.level) === state.recallLevel));
   if ($('essayChapterSelect')) $('essayChapterSelect').value = state.essayCh;
   if ($('essayTierSelect')) $('essayTierSelect').value = state.essayTier;
