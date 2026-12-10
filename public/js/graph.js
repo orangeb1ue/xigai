@@ -1,0 +1,762 @@
+import { $, escHtml, state, saveProgress, nav, SPRINT_TASKS } from './state.js';
+
+let graphLayout = 'spine'; // 'spine' | 'web'
+let focusModule = 'ALL'; // 'ALL' | 'M1'..'M4'
+let activeBridgeId = 'ALL'; // 'ALL' | 'B1'..'B6'
+let activeRelType = 'ALL';
+let selectedNodeId = 'M1';
+
+// Pan & Zoom state
+let panX = 0;
+let panY = 0;
+let scale = 1;
+let isDragging = false;
+let dragStartX = 0;
+let dragStartY = 0;
+let listenersBound = false;
+
+function computeNodePositions() {
+  const graph = state.data.knowledgeGraph;
+  const pos = new Map();
+
+  if (graphLayout === 'spine') {
+    // 4-tier clean hierarchical spine layout
+    pos.set('ROOT', { x: 95, y: 265, w: 148, h: 78 });
+    const mods = state.data.macroArchitecture.modules;
+    const modYs = [62, 192, 326, 464];
+    mods.forEach((m, i) => {
+      pos.set(m.id, { x: 300, y: modYs[i], w: 170, h: 66 });
+      const chs = m.chapters;
+      // Arrange chapters in 1 or 2 clean rows to the right of each module
+      const cols = chs.length > 4 ? 4 : chs.length;
+      chs.forEach((cid, idx) => {
+        const row = Math.floor(idx / cols);
+        const col = idx % cols;
+        const baseY = chs.length > 4 ? modYs[i] - 26 + row * 56 : modYs[i];
+        pos.set(cid, {
+          x: 540 + col * 145,
+          y: baseY,
+          w: 126,
+          h: 44,
+        });
+      });
+    });
+    return { pos, viewW: 1120, viewH: 540 };
+  }
+
+  // 'web' radial-layered cross-chapter constellation layout
+  const cx = 540;
+  const cy = 275;
+  pos.set('ROOT', { x: cx, y: cy, r: 44 });
+
+  const mods = state.data.macroArchitecture.modules;
+  const modAngles = [-Math.PI * 0.78, -Math.PI * 0.22, Math.PI * 0.28, Math.PI * 0.78];
+  const rMod = 128;
+  const rCh = 232;
+
+  // Distribute all 18 chapters evenly around outer ring, grouped by module
+  const allChapters = mods.flatMap((m) => m.chapters.map((cid) => ({ cid, modId: m.id })));
+  const totalCh = allChapters.length;
+
+  mods.forEach((m, i) => {
+    const a = modAngles[i];
+    pos.set(m.id, {
+      x: cx + Math.cos(a) * rMod * 1.45,
+      y: cy + Math.sin(a) * rMod,
+      w: 138,
+      h: 48,
+    });
+  });
+
+  allChapters.forEach((item, idx) => {
+    const angle = -Math.PI * 0.92 + (idx / totalCh) * Math.PI * 2;
+    pos.set(item.cid, {
+      x: cx + Math.cos(angle) * rCh * 1.78,
+      y: cy + Math.sin(angle) * rCh,
+      w: 112,
+      h: 36,
+    });
+  });
+
+  return { pos, viewW: 1080, viewH: 550 };
+}
+
+function getHighlightedSets() {
+  const graph = state.data.knowledgeGraph;
+  const hiNodes = new Set();
+  const hiEdges = new Set();
+
+  const hasFilter = focusModule !== 'ALL' || activeBridgeId !== 'ALL' || activeRelType !== 'ALL';
+
+  if (activeBridgeId !== 'ALL') {
+    graph.edges.forEach((e) => {
+      if (e.bridgeId === activeBridgeId) {
+        hiEdges.add(e.id);
+        hiNodes.add(e.source);
+        hiNodes.add(e.target);
+      }
+    });
+  } else if (activeRelType !== 'ALL') {
+    graph.edges.forEach((e) => {
+      if (e.type === activeRelType) {
+        hiEdges.add(e.id);
+        hiNodes.add(e.source);
+        hiNodes.add(e.target);
+      }
+    });
+  } else if (focusModule !== 'ALL') {
+    hiNodes.add('ROOT');
+    hiNodes.add(focusModule);
+    const mod = state.data.macroArchitecture.modules.find((m) => m.id === focusModule);
+    (mod?.chapters || []).forEach((c) => hiNodes.add(c));
+    graph.edges.forEach((e) => {
+      if (hiNodes.has(e.source) && hiNodes.has(e.target)) hiEdges.add(e.id);
+      if (e.bridgeId && (hiNodes.has(e.source) || hiNodes.has(e.target))) {
+        hiEdges.add(e.id);
+        hiNodes.add(e.source);
+        hiNodes.add(e.target);
+      }
+    });
+  }
+
+  return { hasFilter, hiNodes, hiEdges };
+}
+
+function applyTransform() {
+  const g = document.getElementById('graphZoomLayer');
+  if (g) g.setAttribute('transform', `translate(${panX}, ${panY}) scale(${scale})`);
+}
+
+function resetView() {
+  panX = 0;
+  panY = 0;
+  scale = 1;
+  applyTransform();
+}
+
+export function renderKnowledgeGraph() {
+  const svg = $('knowledgeGraphSvg');
+  if (!svg || !state.data?.knowledgeGraph) return;
+
+  const graph = state.data.knowledgeGraph;
+  const { pos, viewW, viewH } = computeNodePositions();
+  const { hasFilter, hiNodes, hiEdges } = getHighlightedSets();
+
+  svg.setAttribute('viewBox', `0 0 ${viewW} ${viewH}`);
+
+  let defs = `<defs>
+    <marker id="arrow-spine" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
+    </marker>
+  `;
+  state.data.macroArchitecture.bridges.forEach((b) => {
+    defs += `<marker id="arrow-${b.id}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="${b.color}" />
+    </marker>`;
+  });
+  defs += `</defs>`;
+
+  let edgesSvg = '';
+  graph.edges.forEach((e) => {
+    const p1 = pos.get(e.source);
+    const p2 = pos.get(e.target);
+    if (!p1 || !p2) return;
+
+    const isBridge = Boolean(e.bridgeId);
+    const isSpine = e.type === 'spine';
+    const isActive = !hasFilter || hiEdges.has(e.id);
+
+    // In default spine overview, show hierarchy + spine clearly and bridges softly unless filtered
+    let opacity = isActive ? (isBridge ? (hasFilter ? 0.92 : 0.24) : isSpine ? 0.72 : 0.45) : 0.06;
+    let strokeW = isActive ? (isBridge ? (hasFilter ? 2.6 : 1.3) : isSpine ? 2.2 : 1.4) : 1;
+    const stroke = e.color || (isSpine ? '#64748b' : '#94a3b8');
+    const dash = isSpine ? '5,4' : isBridge ? '0' : '0';
+
+    let d = '';
+    if (graphLayout === 'spine') {
+      if (isBridge) {
+        // Arc bridges cleanly so they don't cut through text
+        const midX = (p1.x + p2.x) / 2 + (p1.y === p2.y ? 0 : 38);
+        const midY = (p1.y + p2.y) / 2 - (p1.y === p2.y ? 34 : 0);
+        d = `M ${p1.x} ${p1.y} Q ${midX} ${midY}, ${p2.x} ${p2.y}`;
+      } else if (isSpine) {
+        if (e.source === 'M4' && e.target === 'M1') {
+          d = `M ${p1.x - 85} ${p1.y} C ${p1.x - 135} ${p1.y}, ${p2.x - 135} ${p2.y}, ${p2.x - 85} ${p2.y}`;
+        } else {
+          d = `M ${p1.x} ${p1.y + 33} L ${p2.x} ${p2.y - 33}`;
+        }
+      } else {
+        const sx = p1.x + (p1.w ? p1.w / 2 : 0);
+        const tx = p2.x - (p2.w ? p2.w / 2 : 0);
+        const cx = (sx + tx) / 2;
+        d = `M ${sx} ${p1.y} C ${cx} ${p1.y}, ${cx} ${p2.y}, ${tx} ${p2.y}`;
+      }
+    } else {
+      // Web layout: smooth quadratic curve toward center for cross-chapter bridges
+      if (isBridge) {
+        const cx = 540;
+        const cy = 275;
+        const qx = (p1.x + p2.x) * 0.32 + cx * 0.36;
+        const qy = (p1.y + p2.y) * 0.32 + cy * 0.36;
+        d = `M ${p1.x} ${p1.y} Q ${qx} ${qy}, ${p2.x} ${p2.y}`;
+        if (!hasFilter) opacity = 0.42;
+      } else {
+        d = `M ${p1.x} ${p1.y} L ${p2.x} ${p2.y}`;
+      }
+    }
+
+    const marker = isBridge && isActive ? `marker-end="url(#arrow-${e.bridgeId})"` : isSpine && isActive ? `marker-end="url(#arrow-spine)"` : '';
+    edgesSvg += `<path class="kg-edge" data-edge-id="${e.id}" d="${d}" fill="none" stroke="${stroke}" stroke-width="${strokeW}" stroke-dasharray="${dash}" opacity="${opacity}" ${marker} style="transition:opacity 0.2s,stroke-width 0.2s;cursor:${isBridge ? 'pointer' : 'default'};" />`;
+  });
+
+  let nodesSvg = '';
+  graph.nodes.forEach((n) => {
+    const p = pos.get(n.id);
+    if (!p) return;
+    const isSel = selectedNodeId === n.id;
+    const isDim = hasFilter && !hiNodes.has(n.id);
+    const op = isDim ? 0.2 : 1;
+
+    if (n.type === 'root') {
+      if (graphLayout === 'web') {
+        nodesSvg += `
+          <g class="kg-node" data-node-id="${n.id}" opacity="${op}" style="cursor:pointer;">
+            <circle cx="${p.x}" cy="${p.y}" r="${p.r}" fill="var(--graph-root-bg)" stroke="${isSel ? '#f87171' : '#475569'}" stroke-width="${isSel ? 3 : 2}"/>
+            <text x="${p.x}" y="${p.y - 4}" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">习概总纲</text>
+            <text x="${p.x}" y="${p.y + 14}" text-anchor="middle" fill="#cbd5e1" font-size="10">18单元·69题</text>
+          </g>`;
+      } else {
+        nodesSvg += `
+          <g class="kg-node" data-node-id="${n.id}" opacity="${op}" style="cursor:pointer;">
+            <rect x="${p.x - p.w / 2}" y="${p.y - p.h / 2}" width="${p.w}" height="${p.h}" rx="13" fill="var(--graph-root-bg)" stroke="${isSel ? '#f87171' : '#334155'}" stroke-width="${isSel ? 3 : 1.5}"/>
+            <text x="${p.x}" y="${p.y - 6}" text-anchor="middle" fill="#fff" font-size="13.5" font-weight="700">${escHtml(n.shortLabel)}</text>
+            <text x="${p.x}" y="${p.y + 14}" text-anchor="middle" fill="#cbd5e1" font-size="10.5">总 · 魂 · 体 · 保</text>
+          </g>`;
+      }
+      return;
+    }
+
+    if (n.type === 'module') {
+      const modQs = state.data.textbookReviewBank.questions.filter((q) => q.moduleId === n.id);
+      const mastered = modQs.filter((q) => state.progress.reviewMastery[q.id] === 'mastered').length;
+      const fill = isSel ? n.color : 'var(--graph-node-bg)';
+      const titleCol = isSel ? '#ffffff' : 'var(--text)';
+      const subCol = isSel ? 'rgba(255,255,255,0.88)' : 'var(--muted)';
+      nodesSvg += `
+        <g class="kg-node" data-node-id="${n.id}" opacity="${op}" style="cursor:pointer;">
+          <rect x="${p.x - p.w / 2}" y="${p.y - p.h / 2}" width="${p.w}" height="${p.h}" rx="11" fill="${fill}" stroke="${n.color}" stroke-width="${isSel ? 3 : 2}"/>
+          <text x="${p.x}" y="${p.y - 6}" text-anchor="middle" fill="${titleCol}" font-size="12.5" font-weight="700">${escHtml(n.shortLabel)}</text>
+          <text x="${p.x}" y="${p.y + 13}" text-anchor="middle" fill="${subCol}" font-size="10.5">已稳握 ${mastered}/${modQs.length} 大题</text>
+        </g>`;
+      return;
+    }
+
+    // Chapter node
+    const chQs = state.data.textbookReviewBank.questions.filter((q) => q.chapterId === n.id);
+    const chMastered = chQs.filter((q) => state.progress.reviewMastery[q.id] === 'mastered').length;
+    const pct = chQs.length ? Math.round((chMastered / chQs.length) * 100) : 0;
+    const shortTitle = n.title.length > 7 ? n.title.slice(0, 7) + '…' : n.title;
+    const fill = isSel ? n.color : 'var(--graph-node-bg)';
+    const txtColor = isSel ? '#fff' : 'var(--text)';
+    const subColor = isSel ? 'rgba(255,255,255,0.86)' : 'var(--muted)';
+
+    nodesSvg += `
+      <g class="kg-node" data-node-id="${n.id}" opacity="${op}" style="cursor:pointer;">
+        <rect x="${p.x - p.w / 2}" y="${p.y - p.h / 2}" width="${p.w}" height="${p.h}" rx="9" fill="${fill}" stroke="${isSel ? n.color : 'var(--border-strong)'}" stroke-width="${isSel ? 2.5 : 1.3}"/>
+        <rect x="${p.x - p.w / 2}" y="${p.y + p.h / 2 - 4}" width="${(p.w * pct) / 100}" height="4" rx="2" fill="${isSel ? '#fde047' : n.color}" opacity="0.85"/>
+        <text x="${p.x}" y="${p.y - 3}" text-anchor="middle" fill="${txtColor}" font-size="11.5" font-weight="700">${escHtml(n.label)}</text>
+        <text x="${p.x}" y="${p.y + 12}" text-anchor="middle" fill="${subColor}" font-size="9.5">${escHtml(shortTitle)}</text>
+      </g>`;
+  });
+
+  svg.innerHTML = `${defs}<g id="graphZoomLayer" transform="translate(${panX}, ${panY}) scale(${scale})">${edgesSvg}${nodesSvg}</g>`;
+
+  // Node hover & click interactions
+  const tooltip = $('graphTooltip');
+  const viewport = $('graphViewport');
+  const nodeMap = new Map(graph.nodes.map((n) => [n.id, n]));
+  const edgeMap = new Map(graph.edges.map((e) => [e.id, e]));
+
+  svg.querySelectorAll('.kg-node').forEach((el) => {
+    const nid = el.getAttribute('data-node-id');
+    const node = nodeMap.get(nid);
+    el.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      selectedNodeId = nid;
+      renderKnowledgeGraph();
+      renderInspector(nid);
+    });
+    el.addEventListener('mouseenter', (ev) => {
+      if (!node || !tooltip) return;
+      const rect = viewport.getBoundingClientRect();
+      tooltip.style.left = `${Math.min(rect.width - 290, Math.max(10, ev.clientX - rect.left + 14))}px`;
+      tooltip.style.top = `${Math.min(rect.height - 120, Math.max(10, ev.clientY - rect.top + 12))}px`;
+      if (node.type === 'chapter') {
+        tooltip.innerHTML = `
+          <strong>${escHtml(node.fullTitle)} <span class="muted">(${escHtml(node.pageRange)})</span></strong>
+          <div style="margin-bottom:4px;">${escHtml(node.coreThesis)}</div>
+          <div class="muted">大题 ${node.essayCount} 道（核心 ${node.coreEssayCount}） · 选择题 ${node.mcqCount} 道${node.isPastExam ? ' · 前年真题蓝本章' : ''}</div>
+        `;
+      } else if (node.type === 'module') {
+        tooltip.innerHTML = `<strong>${escHtml(node.label)}</strong><div>${escHtml(node.coreLogic)}</div>`;
+      } else {
+        tooltip.innerHTML = `<strong>${escHtml(node.label)}</strong><div>${escHtml(node.subtitle)}</div>`;
+      }
+      tooltip.classList.remove('hidden');
+    });
+    el.addEventListener('mouseleave', () => tooltip?.classList.add('hidden'));
+  });
+
+  svg.querySelectorAll('.kg-edge').forEach((el) => {
+    const eid = el.getAttribute('data-edge-id');
+    const edge = edgeMap.get(eid);
+    if (!edge?.bridgeId) return;
+    el.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      activeBridgeId = activeBridgeId === edge.bridgeId ? 'ALL' : edge.bridgeId;
+      $('graphBridgeSelect').value = activeBridgeId;
+      renderKnowledgeGraph();
+      renderBridgeInspector(edge.bridgeId);
+    });
+    el.addEventListener('mouseenter', (ev) => {
+      const rect = viewport.getBoundingClientRect();
+      tooltip.style.left = `${Math.min(rect.width - 290, Math.max(10, ev.clientX - rect.left + 14))}px`;
+      tooltip.style.top = `${Math.min(rect.height - 110, Math.max(10, ev.clientY - rect.top + 12))}px`;
+      tooltip.innerHTML = `<strong>[${escHtml(edge.label)}] ${escHtml(edge.bridgeTitle)}</strong><div>${escHtml(edge.explanation.slice(0, 95))}…</div>`;
+      tooltip.classList.remove('hidden');
+    });
+    el.addEventListener('mouseleave', () => tooltip?.classList.add('hidden'));
+  });
+
+  renderLegend();
+}
+
+function renderLegend() {
+  const box = $('graphLegend');
+  if (!box) return;
+  const rels = state.data.knowledgeGraph.relationTypes;
+  box.innerHTML = `<span style="font-weight:700;">关系高亮：</span>` +
+    `<span class="legend-item ${activeRelType === 'ALL' ? 'active' : ''}" data-rel="ALL">全部</span>` +
+    rels.map((r) => `
+      <span class="legend-item ${activeRelType === r.id ? 'active' : ''}" data-rel="${r.id}" title="${escHtml(r.desc)}">
+        <span class="legend-dot" style="background:${r.color};"></span>${escHtml(r.label)}
+      </span>
+    `).join('');
+
+  box.querySelectorAll('[data-rel]').forEach((item) => {
+    item.addEventListener('click', () => {
+      activeRelType = item.getAttribute('data-rel');
+      activeBridgeId = 'ALL';
+      $('graphBridgeSelect').value = 'ALL';
+      renderKnowledgeGraph();
+    });
+  });
+}
+
+function renderBridgeInspector(bridgeId) {
+  const panel = $('graphInspector');
+  const b = state.data.macroArchitecture.bridges.find((x) => x.id === bridgeId);
+  if (!b || !panel) return;
+  const tocMap = new Map(state.data.syllabusToc.map((u) => [u.id, u]));
+  const cids = [b.from, ...b.targets];
+  const qs = state.data.textbookReviewBank.questions.filter((q) => cids.includes(q.chapterId) && q.tier === '核心必背').slice(0, 8);
+
+  panel.innerHTML = `
+    <div>
+      <span class="pill" style="background:${b.color}20;color:${b.color};">${escHtml(b.relationLabel)}</span>
+      <h3 style="margin:6px 0 4px;font-size:15px;">${escHtml(b.title)}</h3>
+      <p class="text-xs muted" style="margin:0;">${escHtml(b.explanation)}</p>
+    </div>
+    <div class="inspector-section">
+      <div class="inspector-section-title"><span>串联章节（点击看本章大题）</span><span>${cids.length} 章</span></div>
+      <div class="bridge-tags">
+        ${cids.map((cid) => `<button class="ch-link-pill" data-go-ch="${cid}">${escHtml(tocMap.get(cid)?.label || cid)}</button>`).join('')}
+      </div>
+    </div>
+    <div class="inspector-section">
+      <div class="inspector-section-title"><span>同链核心必背大题</span><span>直达</span></div>
+      <div class="inspector-list">
+        ${qs.map((q) => `<button class="inspector-link-item" data-go-q="${q.id}"><strong>[${escHtml(q.chapterTitle)}]</strong> ${escHtml(q.question)}</button>`).join('')}
+      </div>
+    </div>
+  `;
+  panel.querySelectorAll('[data-go-ch]').forEach((btn) => btn.addEventListener('click', () => nav.jumpToChapterEssays(btn.dataset.goCh)));
+  panel.querySelectorAll('[data-go-q]').forEach((btn) => btn.addEventListener('click', () => nav.jumpToEssay(btn.dataset.goQ)));
+}
+
+export function renderInspector(nodeId) {
+  const panel = $('graphInspector');
+  if (!panel) return;
+  const node = state.data.knowledgeGraph.nodes.find((n) => n.id === nodeId);
+  if (!node) return;
+  const tocMap = new Map(state.data.syllabusToc.map((u) => [u.id, u]));
+
+  if (node.type === 'root') {
+    panel.innerHTML = `
+      <div>
+        <span class="pill pill-red">全书总纲</span>
+        <h3 style="margin:6px 0 4px;font-size:15.5px;">${escHtml(node.label)}</h3>
+        <p class="text-xs muted" style="margin:0;">2023年8月第1版教材 23.7 万字，通过「总(M1) → 魂(M2) → 体(M3) → 保(M4)」四层骨架串联全书 18 个核心单元与 69 道课后思考题。</p>
+      </div>
+      <div class="inspector-section">
+        <div class="inspector-section-title"><span>四大板块速览</span></div>
+        <div class="inspector-list">
+          ${state.data.macroArchitecture.modules.map((m) => `
+            <button class="inspector-link-item" data-focus-mod="${m.id}">
+              <strong style="color:${m.color};">${escHtml(m.spineRole)}</strong>
+              <div class="text-xs muted">${escHtml(m.subtitle)}</div>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    `;
+    panel.querySelectorAll('[data-focus-mod]').forEach((b) => {
+      b.addEventListener('click', () => {
+        selectedNodeId = b.dataset.focusMod;
+        focusModule = b.dataset.focusMod;
+        syncFocusTabs();
+        renderKnowledgeGraph();
+        renderInspector(selectedNodeId);
+      });
+    });
+    return;
+  }
+
+  if (node.type === 'module') {
+    const modQs = state.data.textbookReviewBank.questions.filter((q) => q.moduleId === node.id);
+    const mastered = modQs.filter((q) => state.progress.reviewMastery[q.id] === 'mastered').length;
+    panel.innerHTML = `
+      <div>
+        <span class="pill" style="background:${node.color}20;color:${node.color};">${escHtml(node.shortLabel)}</span>
+        <h3 style="margin:6px 0 4px;font-size:15.5px;">${escHtml(node.label)}</h3>
+        <p class="text-xs" style="margin:0 0 6px;">${escHtml(node.coreLogic)}</p>
+        <div class="text-xs" style="color:${node.color};font-weight:700;">🎯 ${escHtml(node.examFocus)}</div>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn btn-xs btn-primary" id="insGoModEssays" style="flex:1;justify-content:center;">专攻本板块 ${modQs.length} 道大题（已稳握 ${mastered}）</button>
+      </div>
+      <div class="inspector-section">
+        <div class="inspector-section-title"><span>涵盖单元（点击查看单章穿透）</span><span>${node.chapters.length} 单元</span></div>
+        <div class="inspector-list">
+          ${node.chapters.map((cid) => {
+            const u = tocMap.get(cid);
+            const cQs = state.data.textbookReviewBank.questions.filter((q) => q.chapterId === cid);
+            const cMast = cQs.filter((q) => state.progress.reviewMastery[q.id] === 'mastered').length;
+            return `<button class="inspector-link-item" data-pick-ch="${cid}">
+              <strong>${escHtml(u ? u.fullTitle : cid)}</strong>
+              <div class="text-xs muted">大题 ${cMast}/${cQs.length} · 选择 ${(state.data.mcqBank.chapterDistribution || {})[cid] || 0} 题</div>
+            </button>`;
+          }).join('')}
+        </div>
+      </div>
+    `;
+    $('insGoModEssays')?.addEventListener('click', () => {
+      state.essayMod = node.id;
+      state.essayCh = 'ALL';
+      nav.switchView('essays');
+    });
+    panel.querySelectorAll('[data-pick-ch]').forEach((b) => {
+      b.addEventListener('click', () => {
+        selectedNodeId = b.dataset.pickCh;
+        renderKnowledgeGraph();
+        renderInspector(selectedNodeId);
+      });
+    });
+    return;
+  }
+
+  // Chapter node inspector: Full 5-way penetration!
+  const chQs = state.data.textbookReviewBank.questions.filter((q) => q.chapterId === node.id);
+  const chConcepts = state.data.coreConcepts.filter((c) => c.primaryChapterId === node.id);
+  const chBridges = state.data.macroArchitecture.bridges.filter((b) => b.from === node.id || b.targets.includes(node.id));
+
+  panel.innerHTML = `
+    <div>
+      <div class="q-badges" style="margin-bottom:5px;">
+        <span class="pill" style="background:${node.color}20;color:${node.color};">${escHtml(node.label)}</span>
+        <span class="pill pill-gray">${escHtml(node.pageRange)}</span>
+        ${node.isPastExam ? `<span class="pill pill-amber">前年真题蓝本章</span>` : ''}
+      </div>
+      <h3 style="margin:4px 0 6px;font-size:15.5px;">${escHtml(node.title)}</h3>
+      <p class="text-xs muted" style="margin:0;">${escHtml(node.coreThesis)}</p>
+    </div>
+
+    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+      <button class="btn btn-xs btn-primary" id="insChEssays">背本章 ${chQs.length} 道大题</button>
+      <button class="btn btn-xs btn-blue" id="insChMcqs">刷本章 ${node.mcqCount} 道选择</button>
+      <button class="btn btn-xs btn-ghost" id="insChRead">读教材原文 →</button>
+    </div>
+
+    <div class="inspector-section">
+      <div class="inspector-section-title"><span>本章课后思考题（点击直达）</span><span>${chQs.length} 题</span></div>
+      <div class="inspector-list">
+        ${chQs.map((q) => {
+          const st = state.progress.reviewMastery[q.id];
+          const badge = st === 'mastered' ? '✓' : st === 'fuzzy' ? '△' : '○';
+          return `<button class="inspector-link-item" data-go-q="${q.id}">${badge} ${escHtml(q.question)}</button>`;
+        }).join('')}
+      </div>
+    </div>
+
+    ${chConcepts.length ? `
+      <div class="inspector-section">
+        <div class="inspector-section-title"><span>本章核心概念</span><span>${chConcepts.length} 个</span></div>
+        <div class="bridge-tags">
+          ${chConcepts.map((c) => `<button class="ch-link-pill" data-go-c="${escHtml(c.name)}">${escHtml(c.name)}</button>`).join('')}
+        </div>
+      </div>
+    ` : ''}
+
+    ${chBridges.length ? `
+      <div class="inspector-section">
+        <div class="inspector-section-title"><span>所属跨章知识桥</span><span>${chBridges.length} 条</span></div>
+        <div class="inspector-list">
+          ${chBridges.map((b) => `<button class="inspector-link-item" data-hi-bridge="${b.id}" style="border-left:3px solid ${b.color};">${escHtml(b.title)}</button>`).join('')}
+        </div>
+      </div>
+    ` : ''}
+  `;
+
+  $('insChEssays')?.addEventListener('click', () => nav.jumpToChapterEssays(node.id));
+  $('insChMcqs')?.addEventListener('click', () => {
+    state.mcqChapter = node.id;
+    state.mcqMode = 'seq';
+    nav.switchView('mcq');
+  });
+  $('insChRead')?.addEventListener('click', () => nav.jumpToReader(node.id));
+  panel.querySelectorAll('[data-go-q]').forEach((b) => b.addEventListener('click', () => nav.jumpToEssay(b.dataset.goQ)));
+  panel.querySelectorAll('[data-go-c]').forEach((b) => b.addEventListener('click', () => nav.jumpToConcept(b.dataset.goC)));
+  panel.querySelectorAll('[data-hi-bridge]').forEach((b) => {
+    b.addEventListener('click', () => {
+      activeBridgeId = b.dataset.hiBridge;
+      $('graphBridgeSelect').value = activeBridgeId;
+      renderKnowledgeGraph();
+      renderBridgeInspector(activeBridgeId);
+    });
+  });
+}
+
+function syncFocusTabs() {
+  document.querySelectorAll('#graphFocusTabs .chip').forEach((b) => {
+    b.classList.toggle('active', b.dataset.focus === focusModule);
+  });
+}
+
+function bindGraphControlsOnce() {
+  if (listenersBound) return;
+  listenersBound = true;
+
+  // Populate bridge dropdown
+  const bSel = $('graphBridgeSelect');
+  bSel.innerHTML = `<option value="ALL">高亮跨章知识桥：全部显示</option>`;
+  state.data.macroArchitecture.bridges.forEach((b) => {
+    const opt = document.createElement('option');
+    opt.value = b.id;
+    opt.textContent = `[${b.relationLabel}] ${b.title}`;
+    bSel.appendChild(opt);
+  });
+  bSel.addEventListener('change', () => {
+    activeBridgeId = bSel.value;
+    activeRelType = 'ALL';
+    renderKnowledgeGraph();
+    if (activeBridgeId !== 'ALL') renderBridgeInspector(activeBridgeId);
+  });
+
+  document.querySelectorAll('#graphLayoutTabs .chip').forEach((b) => {
+    b.addEventListener('click', () => {
+      graphLayout = b.dataset.layout;
+      document.querySelectorAll('#graphLayoutTabs .chip').forEach((x) => x.classList.toggle('active', x === b));
+      resetView();
+      renderKnowledgeGraph();
+    });
+  });
+
+  document.querySelectorAll('#graphFocusTabs .chip').forEach((b) => {
+    b.addEventListener('click', () => {
+      focusModule = b.dataset.focus;
+      activeBridgeId = 'ALL';
+      activeRelType = 'ALL';
+      $('graphBridgeSelect').value = 'ALL';
+      syncFocusTabs();
+      if (focusModule !== 'ALL') selectedNodeId = focusModule;
+      else selectedNodeId = 'ROOT';
+      renderKnowledgeGraph();
+      renderInspector(selectedNodeId);
+    });
+  });
+
+  // Pan & Zoom handlers
+  const vp = $('graphViewport');
+  vp.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const delta = e.deltaY < 0 ? 1.12 : 0.89;
+    scale = Math.min(2.6, Math.max(0.55, scale * delta));
+    applyTransform();
+  }, { passive: false });
+
+  vp.addEventListener('mousedown', (e) => {
+    if (e.target.closest('button')) return;
+    isDragging = true;
+    dragStartX = e.clientX - panX;
+    dragStartY = e.clientY - panY;
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!isDragging) return;
+    panX = e.clientX - dragStartX;
+    panY = e.clientY - dragStartY;
+    applyTransform();
+  });
+  window.addEventListener('mouseup', () => { isDragging = false; });
+
+  $('btnZoomIn').addEventListener('click', () => { scale = Math.min(2.6, scale * 1.18); applyTransform(); });
+  $('btnZoomOut').addEventListener('click', () => { scale = Math.max(0.55, scale * 0.84); applyTransform(); });
+  $('btnZoomReset').addEventListener('click', resetView);
+}
+
+export function renderArchitecture() {
+  bindGraphControlsOnce();
+
+  const allQs = state.data.textbookReviewBank.questions;
+  const coreQs = allQs.filter((q) => q.tier === '核心必背');
+  const coreMastered = coreQs.filter((q) => state.progress.reviewMastery[q.id] === 'mastered').length;
+  const coreFuzzy = coreQs.filter((q) => state.progress.reviewMastery[q.id] === 'fuzzy').length;
+  const allMastered = allQs.filter((q) => state.progress.reviewMastery[q.id] === 'mastered').length;
+
+  const answered = state.progress.mcq.answered || {};
+  const mcqDone = Object.keys(answered).length;
+  let mcqRight = 0;
+  for (const [idStr, ans] of Object.entries(answered)) {
+    const q = state.data.mcqBank.questions.find((x) => x.id === Number(idStr));
+    if (q && q.answer === ans) mcqRight++;
+  }
+  const mcqAcc = mcqDone ? Math.round((mcqRight / mcqDone) * 100) : 0;
+
+  const drills = state.data.examDrills.drills || [];
+  const drillHist = state.progress.drillHistory || {};
+  const drillIdsDone = Object.keys(drillHist);
+  const drillAvg = drillIdsDone.length
+    ? Math.round(drillIdsDone.reduce((s, id) => s + (drillHist[id].bestScore || 0), 0) / drillIdsDone.length)
+    : 0;
+
+  // Readiness: 50% Essay + 20% Exam Drills + 20% 151 MCQ + 10% 3-Day Tasks (matches 80% essay/system / 20% MCQ!)
+  const tasksDone = SPRINT_TASKS.filter((t) => state.progress.sprintTasks[t.id]).length;
+  const essayScore = ((coreMastered + coreFuzzy * 0.4) / coreQs.length) * 35 + (allMastered / allQs.length) * 15;
+  const drillScore = (drillIdsDone.length / drills.length) * 20;
+  const mcqScore = (mcqRight / state.data.mcqBank.totalQuestions) * 20;
+  const taskScore = (tasksDone / SPRINT_TASKS.length) * 10;
+  const readiness = Math.min(100, Math.round(essayScore + drillScore + mcqScore + taskScore));
+
+  $('dashReadiness').textContent = `${readiness}%`;
+  $('dashReadinessBar').style.width = `${readiness}%`;
+  $('kpiCoreMastered').textContent = coreMastered;
+  $('kpiAllMastered').textContent = allMastered;
+  $('kpiDrillDone').textContent = drillIdsDone.length;
+  $('kpiDrillAvg').textContent = drillIdsDone.length ? `${drillAvg}%` : '--';
+  $('kpiRound').textContent = state.progress.mcq.round || 1;
+  $('kpiMcqDone').textContent = mcqDone;
+  $('kpiMcqAcc').textContent = mcqDone ? `${mcqAcc}%` : '--';
+  $('kpiWrong').textContent = (state.progress.mcq.wrongIds || []).length;
+
+  const smartBtn = $('btnSmartGo');
+  if (coreMastered < 36) {
+    $('dashNextAction').textContent = `主攻大题（80%权重）：还有 ${36 - coreMastered} 道「核心必背」待稳握，推荐用专注单题模式 + 三级主动回忆攻克！`;
+    smartBtn.textContent = '攻克核心必背大题 →';
+    smartBtn.onclick = () => {
+      state.essayMod = 'ALL';
+      state.essayCh = 'ALL';
+      state.essayTier = '核心必背';
+      state.focusMode = true;
+      nav.switchView('essays');
+    };
+  } else if (drillIdsDone.length < drills.length) {
+    $('dashNextAction').textContent = `36道核心必背已全部稳握！建议完成剩余 ${drills.length - drillIdsDone.length} 套跨章实战演练，强化审题与采分点组装。`;
+    smartBtn.textContent = '去跨章实战演练 →';
+    smartBtn.onclick = () => nav.switchView('drill');
+  } else {
+    $('dashNextAction').textContent = `大题与实战演练已全面达成！建议用 151 题乱序模拟冲刺 98%+ 并复盘全书图谱。`;
+    smartBtn.textContent = '151题乱序冲刺 →';
+    smartBtn.onclick = () => { state.mcqMode = 'shuffle'; nav.switchView('mcq'); };
+  }
+
+  // 3-Day sprint checklist
+  const cl = $('sprintChecklist');
+  cl.innerHTML = '';
+  const days = [...new Set(SPRINT_TASKS.map((t) => t.day))];
+  days.forEach((d) => {
+    const col = document.createElement('div');
+    col.className = 'day-col';
+    col.innerHTML = `<div class="day-group-title">${d}</div>`;
+    SPRINT_TASKS.filter((t) => t.day === d).forEach((t) => {
+      const done = Boolean(state.progress.sprintTasks[t.id]);
+      const lbl = document.createElement('label');
+      lbl.className = `task-item ${done ? 'done' : ''}`;
+      lbl.innerHTML = `<input type="checkbox" ${done ? 'checked' : ''} /><span>${escHtml(t.text)}</span>`;
+      lbl.querySelector('input').addEventListener('change', (e) => {
+        state.progress.sprintTasks[t.id] = e.target.checked;
+        saveProgress();
+        renderArchitecture();
+      });
+      col.appendChild(lbl);
+    });
+    cl.appendChild(col);
+  });
+
+  renderKnowledgeGraph();
+  renderInspector(selectedNodeId);
+
+  // 6 Knowledge Bridges
+  const tocMap = new Map(state.data.syllabusToc.map((u) => [u.id, u]));
+  const bList = $('bridgesList');
+  bList.innerHTML = '';
+  state.data.macroArchitecture.bridges.forEach((b) => {
+    const card = document.createElement('div');
+    card.className = 'bridge-card';
+    card.style.borderLeftColor = b.color;
+    const allCids = [b.from, ...b.targets];
+    card.innerHTML = `
+      <div class="bridge-title">
+        <span>${escHtml(b.title)}</span>
+        <button class="btn btn-xs btn-ghost btn-focus-bridge" data-bid="${b.id}">在图谱高亮</button>
+      </div>
+      <p class="bridge-desc">${escHtml(b.explanation)}</p>
+      <div class="bridge-tags">
+        ${allCids.map((cid) => `<button class="ch-link-pill" data-cid="${cid}">${escHtml(tocMap.get(cid)?.label || cid)}大题</button>`).join('')}
+      </div>
+    `;
+    card.querySelector('.btn-focus-bridge').addEventListener('click', () => {
+      activeBridgeId = b.id;
+      activeRelType = 'ALL';
+      $('graphBridgeSelect').value = b.id;
+      renderKnowledgeGraph();
+      renderBridgeInspector(b.id);
+      $('graphViewport').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    card.querySelectorAll('[data-cid]').forEach((btn) => {
+      btn.addEventListener('click', () => nav.jumpToChapterEssays(btn.dataset.cid));
+    });
+    bList.appendChild(card);
+  });
+
+  // Past exam anatomy
+  const pe = state.data.pastExam;
+  const ins = state.data.macroArchitecture.examInsight;
+  $('pastExamInsight').innerHTML = `
+    <p class="muted text-xs" style="margin:0 0 10px;">${escHtml(pe.note || '')}</p>
+    <ul style="margin:0 0 12px;padding-left:18px;font-size:13px;color:var(--text-secondary);">
+      ${ins.keyTakeaways.map((k) => `<li style="margin-bottom:5px;">${escHtml(k)}</li>`).join('')}
+    </ul>
+    ${pe.items.map((it) => `
+      <div class="past-item">
+        <div class="q-badges" style="margin-bottom:4px;">
+          <span class="pill pill-red">${escHtml(it.type)}</span>
+          <button class="ch-link-pill" data-past-ch="${it.chapterId}">${escHtml(tocMap.get(it.chapterId)?.label || it.chapterId)}大题 →</button>
+        </div>
+        <div style="font-weight:600;font-size:13.5px;">${escHtml(it.title)}</div>
+        <div class="muted text-xs">${escHtml(it.note)}</div>
+      </div>
+    `).join('')}
+  `;
+  $('pastExamInsight').querySelectorAll('[data-past-ch]').forEach((btn) => {
+    btn.addEventListener('click', () => nav.jumpToChapterEssays(btn.dataset.pastCh));
+  });
+}

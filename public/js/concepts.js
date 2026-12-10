@@ -1,0 +1,60 @@
+import { $, escHtml, state, nav } from './state.js';
+
+export function renderConcepts() {
+  const q = ($('conceptSearch').value || '').trim();
+  const grid = $('conceptGrid');
+  grid.innerHTML = '';
+
+  const tocMap = new Map(state.data.syllabusToc.map((u) => [u.id, u]));
+  const c2q = state.data.crossLinks?.conceptToQuestions || {};
+  const c2m = state.data.crossLinks?.conceptToMcqs || {};
+  const qMap = new Map(state.data.textbookReviewBank.questions.map((x) => [x.id, x]));
+
+  const items = state.data.coreConcepts.filter(
+    (c) => !q || (c.name + c.summary + (c.keywords || []).join('')).includes(q)
+  );
+
+  if (!items.length) {
+    grid.innerHTML = `<div class="card empty-box" style="grid-column:1/-1;"><h3>未匹配到相关概念</h3><p class="muted">尝试换一个关键词筛选。</p></div>`;
+    return;
+  }
+
+  items.forEach((c) => {
+    const linkedQIds = c2q[c.conceptId] || [];
+    const linkedMIds = c2m[c.conceptId] || [];
+    const chLabel = tocMap.get(c.primaryChapterId)?.label || c.primaryChapterId;
+
+    const card = document.createElement('div');
+    card.className = 'concept-card';
+    card.innerHTML = `
+      <div>
+        <div class="q-badges" style="margin-bottom:6px;">
+          <span class="pill pill-red">${c.conceptId.toUpperCase()}</span>
+          <span class="pill pill-blue">${escHtml(chLabel)}</span>
+          <span class="pill pill-gray">全书提及 ${c.totalMentions} 处</span>
+        </div>
+        <h3>${escHtml(c.name)}</h3>
+        <p>${escHtml(c.summary)}</p>
+        ${linkedQIds.length ? `
+          <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:4px;">
+            ${linkedQIds.slice(0, 3).map((qid) => {
+              const rq = qMap.get(qid);
+              return rq ? `<button class="ch-link-pill" data-c-q="${qid}" title="${escHtml(rq.question)}">大题：${escHtml(rq.chapterTitle)}·${escHtml(rq.question.slice(0, 10))}…</button>` : '';
+            }).join('')}
+          </div>
+        ` : ''}
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--border);">
+        <button class="btn btn-xs btn-soft btn-c-essay">本章大题</button>
+        ${linkedMIds.length ? `<button class="btn btn-xs btn-blue btn-c-mcq">关联选择 (${linkedMIds.length})</button>` : ''}
+        <button class="btn btn-xs btn-ghost btn-c-search" style="margin-left:auto;">查教材原文 →</button>
+      </div>
+    `;
+
+    card.querySelectorAll('[data-c-q]').forEach((b) => b.addEventListener('click', () => nav.jumpToEssay(b.dataset.cQ)));
+    card.querySelector('.btn-c-essay').addEventListener('click', () => nav.jumpToChapterEssays(c.primaryChapterId));
+    card.querySelector('.btn-c-mcq')?.addEventListener('click', () => nav.jumpToMcq(linkedMIds[0]));
+    card.querySelector('.btn-c-search').addEventListener('click', () => nav.jumpToSearch(c.keywords?.[0] || c.name));
+    grid.appendChild(card);
+  });
+}
