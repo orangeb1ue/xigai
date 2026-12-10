@@ -1,7 +1,8 @@
 import { $, escHtml, state, nav } from './state.js';
 
 export function renderConcepts() {
-  const q = ($('conceptSearch').value || '').trim();
+  const q = ($('conceptSearch')?.value || '').trim();
+  const qLower = q.toLowerCase();
   const grid = $('conceptGrid');
   grid.innerHTML = '';
 
@@ -10,9 +11,11 @@ export function renderConcepts() {
   const c2m = state.data.crossLinks?.conceptToMcqs || {};
   const qMap = new Map(state.data.textbookReviewBank.questions.map((x) => [x.id, x]));
 
-  const items = state.data.coreConcepts.filter(
-    (c) => !q || (c.name + c.summary + (c.keywords || []).join('')).includes(q)
-  );
+  const items = (state.data.coreConcepts || []).filter((c) => {
+    if (!qLower) return true;
+    const haystack = `${c.name || ''}${c.summary || ''}${(c.keywords || []).join('')}`.toLowerCase();
+    return haystack.includes(qLower);
+  });
 
   if (!items.length) {
     grid.innerHTML = `<div class="card empty-box" style="grid-column:1/-1;"><h3>未匹配到相关概念</h3><p class="muted">尝试换一个关键词筛选，如「现代化」「两个」「六个」。</p></div>`;
@@ -33,13 +36,13 @@ export function renderConcepts() {
           <span class="pill pill-gray">教材出现 ${c.totalMentions} 处</span>
         </div>
         <h3>${escHtml(c.name)}</h3>
-        <p style="margin-top:5px;">${escHtml(c.summary)}</p>
+        <p style="margin-top:5px;">${escHtml(c.summary || '')}</p>
         ${linkedQIds.length ? `
           <div style="margin-top:9px;display:flex;flex-wrap:wrap;gap:5px;">
             ${linkedQIds.slice(0, 3).map((qid) => {
               const rq = qMap.get(qid);
               return rq
-                ? `<button type="button" class="ch-link-pill" data-c-q="${qid}" title="口诀：${escHtml(rq.mnemonic || '')} | ${escHtml(rq.question)}">${escHtml(rq.chapterTitle)} · ${escHtml(rq.atomShortName || rq.question.slice(0, 10))}</button>`
+                ? `<button type="button" class="ch-link-pill" data-c-q="${escHtml(qid)}" title="口诀：${escHtml(rq.mnemonic || '')} | ${escHtml(rq.question)}">${escHtml(rq.chapterTitle)} · ${escHtml(rq.atomShortName || rq.question.slice(0, 10))}</button>`
                 : '';
             }).join('')}
           </div>
@@ -59,7 +62,7 @@ export function renderConcepts() {
     card.querySelector('.btn-c-drawer').addEventListener('click', () => nav.openTextbook({
       chunkId: (c.primaryChunkIds || [])[0],
       chapterId: c.primaryChapterId,
-      excerpt: c.summary,
+      excerpt: c.summary || '',
       keywords: [c.name, ...(c.keywords || [])],
       sourceLabel: `核心概念「${c.name}」· 教材原文`,
     }));

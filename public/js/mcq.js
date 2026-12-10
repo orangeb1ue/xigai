@@ -3,6 +3,18 @@ import { $, escHtml, state, saveProgress, showToast, nav } from './state.js';
 // Two-step 3-second guard on #btnMcqNewRound (capture phase intercepts app.js listener without modifying app.js)
 let newRoundGuardBound = false;
 let newRoundTimer = null;
+let mcqNavSyncBound = false;
+
+function ensureMcqNavSync() {
+  if (mcqNavSyncBound) return;
+  mcqNavSyncBound = true;
+  // Bubble phase runs after app.js updates state.mcqCursor and calls renderMcq()
+  document.addEventListener('click', (e) => {
+    const btn = e.target?.closest?.('#btnMcqPrev, #btnMcqNext');
+    if (!btn) return;
+    if (state.currentView === 'mcq') nav.syncUrl(true);
+  });
+}
 
 function ensureNewRoundGuard() {
   if (newRoundGuardBound) return;
@@ -13,7 +25,12 @@ function ensureNewRoundGuard() {
       const btn = e.target?.closest?.('#btnMcqNewRound');
       if (!btn) return;
       const answeredCount = Object.keys(state.progress?.mcq?.answered || {}).length;
-      if (answeredCount === 0) return; // Nothing to clear; allow immediately
+      if (answeredCount === 0) {
+        e.stopImmediatePropagation();
+        e.preventDefault();
+        showToast('本轮尚未作答，无需开启新一轮');
+        return;
+      }
 
       if (btn.dataset.confirmArmed === '1') {
         clearTimeout(newRoundTimer);
@@ -45,8 +62,10 @@ function ensureNewRoundGuard() {
 }
 
 ensureNewRoundGuard();
+ensureMcqNavSync();
 
 export function buildMcqQueue(resetCursor = true, targetMcqId = null) {
+  clearTimeout(state.autoNextTimer);
   let list = state.data.mcqBank.questions.slice();
   if (state.mcqChapter !== 'all') list = list.filter((q) => q.chapterId === state.mcqChapter);
   if (state.mcqMode === 'wrong') {
@@ -81,6 +100,7 @@ export function buildMcqQueue(resetCursor = true, targetMcqId = null) {
 
 export function renderMcq() {
   ensureNewRoundGuard();
+  ensureMcqNavSync();
   document.querySelectorAll('#mcqModes .chip').forEach((b) => b.classList.toggle('active', b.dataset.mode === state.mcqMode));
   if ($('mcqChapterFilter')) $('mcqChapterFilter').value = state.mcqChapter;
 
@@ -112,14 +132,14 @@ export function renderMcq() {
 
   $('mcqPos').textContent = `第 ${state.mcqCursor + 1} / ${state.mcqQueue.length} 题`;
   $('mcqOrigId').textContent = `原题 #${q.id}`;
-  $('mcqChapterBadge').textContent = `${q.chapterTitle} · ${q.pageRef}`;
+  $('mcqChapterBadge').textContent = `${q.chapterTitle} · ${q.pageRef || ''}`;
   $('mcqStem').textContent = q.stem;
   $('btnMcqStar').textContent = isStar ? '★ 已收藏' : '☆ 收藏';
   $('btnMcqRmWrong').classList.toggle('hidden', !isWrong);
 
   const optsEl = $('mcqOptions');
   optsEl.innerHTML = '';
-  q.options.forEach((o) => {
+  (q.options || []).forEach((o) => {
     const btn = document.createElement('button');
     btn.className = 'opt-btn';
     if (revealed) {
@@ -127,7 +147,7 @@ export function renderMcq() {
       else if (userAns === o.key) btn.classList.add('wrong');
       btn.disabled = true;
     }
-    btn.innerHTML = `<span class="opt-key">${o.key}</span><span>${escHtml(o.text)}</span>`;
+    btn.innerHTML = `<span class="opt-key">${escHtml(o.key)}</span><span>${escHtml(o.text)}</span>`;
     if (!revealed) btn.addEventListener('click', () => handleMcqAnswer(q, o.key));
     optsEl.appendChild(btn);
   });
@@ -137,19 +157,20 @@ export function renderMcq() {
     fb.classList.remove('hidden', 'ok', 'bad');
     const isRight = isMem || userAns === q.answer;
     fb.classList.add(isRight ? 'ok' : 'bad');
-    const ansOpt = q.options.find((o) => o.key === q.answer);
+    const ansOpt = (q.options || []).find((o) => o.key === q.answer);
     $('mcqFeedbackTitle').textContent = isMem
       ? `标准答案：${q.answer}. ${ansOpt?.text || ''}`
       : isRight
       ? `✓ 回答正确！（答案：${q.answer}）`
       : `✗ 答错了，已记入错题本。正确答案：${q.answer}. ${ansOpt?.text || ''}`;
-    $('mcqFeedbackExcerpt').textContent = `【教材依据 ${q.pageRef}】${q.textbookExcerpt}`;
+    const excerptText = q.textbookExcerpt || '';
+    $('mcqFeedbackExcerpt').textContent = `【教材依据 ${q.pageRef || ''}】${excerptText}`;
     $('btnJumpTextbook').textContent = '对照教材原文';
     $('btnJumpTextbook').onclick = () => nav.openTextbook({
       chunkId: q.chunkId,
       chapterId: q.chapterId,
       pageRef: q.pageRef,
-      excerpt: q.textbookExcerpt,
+      excerpt: excerptText,
       keywords: [ansOpt?.text || ''],
       sourceLabel: `必考选择题 #${q.id} · 教材原文依据`,
     });
@@ -170,7 +191,6 @@ export function renderMcq() {
 
   $('btnMcqPrev').disabled = state.mcqCursor <= 0;
   if (nextBtn) nextBtn.disabled = state.mcqCursor >= state.mcqQueue.length - 1;
-  if (state.currentView === 'mcq') nav.syncUrl(true);
 }
 
 export function handleMcqAnswer(q, chosen) {
@@ -181,10 +201,13 @@ export function handleMcqAnswer(q, chosen) {
   }
   saveProgress();
   renderMcq();
-  if (chosen === q.answer && $('mcqAutoNext').checked && state.mcqCursor < state.mcqQueue.length - 1) {
+  if (chosen === q.answer && $('mcqAutoNext')?.checked && state.mcqCursor < state.mcqQueue.length - 1) {
     state.autoNextTimer = setTimeout(() => {
+      if (state.currentView !== 'mcq') return;
+      if (state.mcqCursor >= state.mcqQueue.length - 1) return;
       state.mcqCursor++;
       renderMcq();
+      nav.syncUrl(true);
     }, 450);
   }
 }
@@ -213,9 +236,11 @@ export function openSheet() {
     }
     btn.textContent = id;
     btn.addEventListener('click', () => {
+      clearTimeout(state.autoNextTimer);
       state.mcqCursor = idx;
       modal.classList.add('hidden');
       renderMcq();
+      nav.syncUrl(true);
     });
     grid.appendChild(btn);
   });
@@ -230,7 +255,7 @@ export function openSheet() {
   if (!summaryBar) {
     summaryBar = document.createElement('div');
     summaryBar.id = 'sheetSummaryBar';
-    summaryBar.style.cssText = 'padding:10px 16px;border-bottom:1px solid var(--border);background:var(--surface-elev);display:flex;flex-direction:column;gap:8px;';
+    summaryBar.style.cssText = 'flex-shrink:0;padding:10px 16px;border-bottom:1px solid var(--border);background:var(--surface-elev);display:flex;flex-direction:column;gap:8px;';
     grid.parentNode.insertBefore(summaryBar, grid);
   }
 
@@ -259,8 +284,10 @@ export function openSheet() {
 }
 
 export function handleMcqKeydown(e) {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
   if (state.currentView !== 'mcq') return;
-  if (!$('sheetModal').classList.contains('hidden')) return;
+  if ($('sheetModal')?.classList.contains('hidden') === false) return;
+  if ($('shortcutsModal')?.classList.contains('hidden') === false) return;
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
   if (!state.mcqQueue.length) return;
   const q = state.data.mcqBank.questions.find((x) => x.id === state.mcqQueue[state.mcqCursor]);
@@ -273,12 +300,14 @@ export function handleMcqKeydown(e) {
     clearTimeout(state.autoNextTimer);
     state.mcqCursor++;
     renderMcq();
+    nav.syncUrl(true);
   } else if (e.key === 'ArrowLeft' && state.mcqCursor > 0) {
     clearTimeout(state.autoNextTimer);
     state.mcqCursor--;
     renderMcq();
+    nav.syncUrl(true);
   } else if (e.key === ' ') {
     e.preventDefault();
-    $('btnMcqStar').click();
+    $('btnMcqStar')?.click();
   }
 }

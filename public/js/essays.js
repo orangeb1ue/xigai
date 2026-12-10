@@ -26,22 +26,24 @@ function wrapSvgText(text, maxUnits, maxLines = 4) {
   }
   if (cur) lines.push(cur);
 
-  // If the last line still exceeds maxUnits when capped at maxLines, trim cleanly with ellipsis
+  // Only trim with ellipsis when the final line actually overflows maxUnits
   const lastIdx = lines.length - 1;
   if (lastIdx >= 0) {
-    let lastUnits = 0;
-    let trimmed = '';
-    let overflow = false;
+    let totalLastUnits = 0;
     for (const ch of lines[lastIdx]) {
-      const w = ch.charCodeAt(0) > 127 ? 1 : 0.56;
-      if (lastUnits + w > maxUnits - 1) {
-        overflow = true;
-        break;
-      }
-      trimmed += ch;
-      lastUnits += w;
+      totalLastUnits += ch.charCodeAt(0) > 127 ? 1 : 0.56;
     }
-    if (overflow) lines[lastIdx] = `${trimmed}…`;
+    if (totalLastUnits > maxUnits) {
+      let lastUnits = 0;
+      let trimmed = '';
+      for (const ch of lines[lastIdx]) {
+        const w = ch.charCodeAt(0) > 127 ? 1 : 0.56;
+        if (lastUnits + w > maxUnits - 1) break;
+        trimmed += ch;
+        lastUnits += w;
+      }
+      lines[lastIdx] = `${trimmed}…`;
+    }
   }
   return lines;
 }
@@ -153,7 +155,7 @@ export function renderQuestionMindMapSvg(mm, accentOrModId, skeletonOnly = false
 function formatClozeText(raw, masked) {
   return escHtml(raw).replace(/\{\{(.+?)\}\}/g, (_, kw) => {
     const cls = masked ? 'cloze masked' : 'cloze revealed';
-    return `<span class="${cls}" title="点击切换核对">${kw}</span>`;
+    return `<span class="${cls}" tabindex="0" role="button" title="点击切换核对">${kw}</span>`;
   });
 }
 
@@ -175,10 +177,30 @@ export function getFilteredEssays() {
     list = list.filter((q) => q.tier === state.essayTier);
   }
   if (state.essayQuery) {
-    const kw = state.essayQuery;
-    list = list.filter((q) => (q.question + q.chapterTitle + (q.mnemonic || '') + q.answerPoints.join('')).includes(kw));
+    const kw = state.essayQuery.toLowerCase();
+    list = list.filter((q) => {
+      const haystack = (
+        (q.question || '') +
+        (q.chapterTitle || '') +
+        (q.mnemonic || '') +
+        (q.answerPoints || []).join('').replace(/\{\{|\}\}/g, '')
+      ).toLowerCase();
+      return haystack.includes(kw);
+    });
   }
   return list;
+}
+
+function syncAtomBricksOnScreen(qid, isMastered) {
+  document.querySelectorAll(`.formula-brick[data-peek-atom="${CSS.escape(qid)}"]`).forEach((brick) => {
+    brick.classList.toggle('mastered', isMastered);
+    const txt = brick.textContent || '';
+    if (isMastered && !txt.startsWith('✓ ')) {
+      brick.textContent = `✓ ${txt}`;
+    } else if (!isMastered && txt.startsWith('✓ ')) {
+      brick.textContent = txt.slice(2);
+    }
+  });
 }
 
 function syncMasteryButtons(card, status, count) {
@@ -191,6 +213,35 @@ function syncMasteryButtons(card, status, count) {
   if (cntEl) {
     cntEl.textContent = count ? `已复盘 ${count} 次` : '';
     cntEl.classList.toggle('hidden', !count);
+  }
+}
+
+function applyMasteryUpdate(q, st, card, toastPrefix) {
+  state.progress.reviewMastery[q.id] = st;
+  state.progress.reviewMeta = state.progress.reviewMeta || {};
+  const prev = state.progress.reviewMeta[q.id] || { count: 0 };
+  const nextCount = prev.count + 1;
+  state.progress.reviewMeta[q.id] = { count: nextCount, lastReviewedAt: new Date().toISOString() };
+  saveProgress();
+  showToast(
+    `${toastPrefix}${st === 'mastered' ? '✓ 已稳握' : st === 'fuzzy' ? '△ 模糊（优先复习）' : '○ 未背'}`
+  );
+  if (state.essayTier === 'PRIORITY') {
+    if (state.focusMode && (st === 'fuzzy' || st === 'unstarted')) {
+      const reordered = getFilteredEssays();
+      const newIdx = reordered.findIndex((x) => x.id === q.id);
+      if (newIdx >= 0) {
+        state.focusCursor = newIdx;
+        state.essayTargetId = q.id;
+      }
+    } else if (state.focusMode && st === 'mastered') {
+      state.essayTargetId = null;
+    }
+    renderEssays();
+    if (state.focusMode) nav.syncUrl(true);
+  } else {
+    if (card) syncMasteryButtons(card, st, nextCount);
+    syncAtomBricksOnScreen(q.id, st === 'mastered');
   }
 }
 
@@ -263,7 +314,7 @@ function buildEssayCard(q) {
           ${q.assemblyFormula.atoms.map((a, idx) => {
             const mastered = state.progress.reviewMastery[a.id] === 'mastered';
             const atomObj = state.data.textbookReviewBank.questions.find((x) => x.id === a.id);
-            return `${idx > 0 ? '<span class="formula-plus">+</span>' : ''}<button class="formula-brick ${mastered ? 'mastered' : ''}" data-peek-atom="${a.id}" title="口诀：${escHtml(atomObj?.mnemonic || a.short)}">${mastered ? '✓ ' : ''}${escHtml(a.chapterTitle)} · ${escHtml(a.short)} ▾</button>`;
+            return `${idx > 0 ? '<span class="formula-plus">+</span>' : ''}<button class="formula-brick ${mastered ? 'mastered' : ''}" data-peek-atom="${escHtml(a.id)}" title="口诀：${escHtml(atomObj?.mnemonic || a.short)}">${mastered ? '✓ ' : ''}${escHtml(a.chapterTitle)} · ${escHtml(a.short)} ▾</button>`;
           }).join('')}
         </div>
         <div class="inline-atom-peek hidden"></div>
@@ -277,7 +328,7 @@ function buildEssayCard(q) {
         <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:7px;">
           ${q.atomRole ? `<div class="text-xs" style="color:var(--text-secondary);"><strong>核心定位：</strong>${escHtml(q.atomRole)}</div>` : ''}
           <div style="display:flex;flex-wrap:wrap;gap:5px;">
-            ${q.unlocks.map((u) => `<button class="ch-link-pill" data-jump-q="${u.id}" title="${escHtml(u.question)}">${escHtml(u.chapterTitle)} · ${escHtml(u.question.slice(0, 16))}…</button>`).join('')}
+            ${q.unlocks.map((u) => `<button class="ch-link-pill" data-jump-q="${escHtml(u.id)}" title="${escHtml(u.question)}">${escHtml(u.chapterTitle)} · ${escHtml(u.question.slice(0, 16))}…</button>`).join('')}
           </div>
         </div>
       </details>
@@ -288,7 +339,7 @@ function buildEssayCard(q) {
         ${relQs.length ? `
           <div class="cross-row">
             <span class="cross-label">同链跨章题</span>
-            ${relQs.map((rq) => `<button class="ch-link-pill" data-jump-q="${rq.id}" title="${escHtml(rq.reason + '：' + rq.question)}">${escHtml(rq.chapterTitle)} · ${escHtml(rq.question.slice(0, 14))}…</button>`).join('')}
+            ${relQs.map((rq) => `<button class="ch-link-pill" data-jump-q="${escHtml(rq.id)}" title="${escHtml(rq.reason + '：' + rq.question)}">${escHtml(rq.chapterTitle)} · ${escHtml(rq.question.slice(0, 14))}…</button>`).join('')}
           </div>
         ` : ''}
         ${relConceptIds.length ? `
@@ -303,7 +354,7 @@ function buildEssayCard(q) {
         ${relMcqIds.length ? `
           <div class="cross-row">
             <span class="cross-label">关联选择</span>
-            ${relMcqIds.map((mid) => `<button class="ch-link-pill" data-jump-mcq="${mid}">必考题 #${mid}</button>`).join('')}
+            ${relMcqIds.map((mid) => `<button class="ch-link-pill" data-jump-mcq="${escHtml(mid)}">必考题 #${escHtml(mid)}</button>`).join('')}
           </div>
         ` : ''}
       </div>
@@ -311,7 +362,7 @@ function buildEssayCard(q) {
 
     ${q.textbookEvidence?.length ? `
       <details class="evidence-details">
-        <summary>教材原文依据（${q.textbookEvidence.map((e) => e.pageRef).join(' / ')}）</summary>
+        <summary>教材原文依据（${q.textbookEvidence.map((e) => escHtml(e.pageRef)).join(' / ')}）</summary>
         ${q.textbookEvidence.map((e, idx) => `
           <div class="evidence-item">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px;font-family:var(--font-sans);">
@@ -338,12 +389,20 @@ function buildEssayCard(q) {
     </div>
   `;
 
-  // Bind cloze toggles
+  // Bind cloze toggles (mouse + keyboard Enter/Space)
   const bindClozes = (root) => {
     root.querySelectorAll('.cloze').forEach((sp) => {
-      sp.addEventListener('click', () => {
+      const toggle = () => {
         sp.classList.toggle('masked');
         sp.classList.toggle('revealed');
+      };
+      sp.addEventListener('click', toggle);
+      sp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          e.stopPropagation();
+          toggle();
+        }
       });
     });
   };
@@ -356,6 +415,8 @@ function buildEssayCard(q) {
       region.innerHTML = `<ul class="essay-points">${q.answerPoints.map((pt) => `<li>${formatClozeText(pt, false)}</li>`).join('')}</ul>`;
       const mmBox = card.querySelector('.q-mindmap-box');
       if (mmBox) mmBox.innerHTML = renderQuestionMindMapSvg(q.mindMap, modColor, false);
+      const revealBtn = card.querySelector('.btn-reveal-card');
+      if (revealBtn) revealBtn.textContent = '显隐挖空';
       bindClozes(region);
       return;
     }
@@ -374,19 +435,7 @@ function buildEssayCard(q) {
   // Mastery status via unified .mastery-segment
   card.querySelectorAll('.mastery-segment [data-st]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const st = btn.dataset.st;
-      state.progress.reviewMastery[q.id] = st;
-      state.progress.reviewMeta = state.progress.reviewMeta || {};
-      const prev = state.progress.reviewMeta[q.id] || { count: 0 };
-      const nextCount = prev.count + 1;
-      state.progress.reviewMeta[q.id] = { count: nextCount, lastReviewedAt: new Date().toISOString() };
-      saveProgress();
-      showToast(`已打卡：${st === 'mastered' ? '✓ 已稳握' : st === 'fuzzy' ? '△ 模糊（优先复习）' : '○ 未背'}`);
-      if (state.essayTier === 'PRIORITY') {
-        renderEssays();
-      } else {
-        syncMasteryButtons(card, st, nextCount);
-      }
+      applyMasteryUpdate(q, btn.dataset.st, card, '已打卡：');
     });
   });
 
@@ -409,7 +458,7 @@ function buildEssayCard(q) {
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:5px;">
           <strong>${escHtml(atomQ.chapterTitle)} · ${escHtml(atomQ.atomShortName || atomQ.question)}</strong>
           <div style="display:flex;gap:5px;">
-            <button class="btn btn-xs btn-secondary" data-peek-go="${aid}">完整跳转 ↗</button>
+            <button class="btn btn-xs btn-secondary" data-peek-go="${escHtml(aid)}">完整跳转 ↗</button>
             <button class="btn btn-xs btn-ghost" data-peek-close aria-label="收起">✕</button>
           </div>
         </div>
@@ -474,8 +523,9 @@ export function renderEssays() {
   if ($('chkFocusMode')) $('chkFocusMode').checked = Boolean(state.focusMode);
 
   const list = getFilteredEssays();
+  const totalEssays = state.data?.textbookReviewBank?.questions?.length || 0;
   if ($('essayFilterCount')) {
-    $('essayFilterCount').textContent = `当前显示 ${list.length} / 69 道大题`;
+    $('essayFilterCount').textContent = `当前显示 ${list.length} / ${totalEssays} 道大题`;
   }
 
   const box = $('essayList');
@@ -507,8 +557,9 @@ export function renderEssays() {
     return;
   }
 
-  if (state.essayTargetId) {
-    const idx = list.findIndex((x) => x.id === state.essayTargetId);
+  const targetId = state._pendingEssayScrollId || state.essayTargetId;
+  if (targetId) {
+    const idx = list.findIndex((x) => x.id === targetId);
     if (idx >= 0) state.focusCursor = idx;
   }
 
@@ -548,8 +599,10 @@ export function renderEssays() {
       const next = Math.max(0, Math.min(list.length - 1, state.focusCursor + delta));
       if (next === state.focusCursor) return;
       state.focusCursor = next;
-      state.essayTargetId = null;
+      state.essayTargetId = list[next]?.id || null;
+      state._pendingEssayScrollId = null;
       renderEssays();
+      nav.syncUrl(true);
     };
 
     $('btnFocusPrev')?.addEventListener('click', () => stepFocus(-1));
@@ -563,22 +616,24 @@ export function renderEssays() {
     });
 
     box.appendChild(buildEssayCard(q));
-    state.essayTargetId = null;
+    state._pendingEssayScrollId = null;
   } else {
     focusBar.classList.add('hidden');
     list.forEach((q) => box.appendChild(buildEssayCard(q)));
-    if (state.essayTargetId) {
-      const targetEl = box.querySelector(`[data-qid="${state.essayTargetId}"]`);
+    if (targetId) {
+      const targetEl = box.querySelector(`[data-qid="${CSS.escape(targetId)}"]`);
       if (targetEl) {
         setTimeout(() => targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
       }
-      state.essayTargetId = null;
+      state._pendingEssayScrollId = null;
     }
   }
 }
 
 export function handleEssayKeydown(e) {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
   if (state.currentView !== 'essays') return;
+  if ($('shortcutsModal')?.classList.contains('hidden') === false) return;
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
 
   if (['1', '2', '3'].includes(e.key)) {
@@ -598,12 +653,16 @@ export function handleEssayKeydown(e) {
 
   if (e.key === 'ArrowRight' && state.focusCursor < list.length - 1) {
     state.focusCursor++;
-    state.essayTargetId = null;
+    state.essayTargetId = list[state.focusCursor]?.id || null;
+    state._pendingEssayScrollId = null;
     renderEssays();
+    nav.syncUrl(true);
   } else if (e.key === 'ArrowLeft' && state.focusCursor > 0) {
     state.focusCursor--;
-    state.essayTargetId = null;
+    state.essayTargetId = list[state.focusCursor]?.id || null;
+    state._pendingEssayScrollId = null;
     renderEssays();
+    nav.syncUrl(true);
   } else if (e.key === ' ') {
     e.preventDefault();
     const card = $('essayList').querySelector('.essay-card');
@@ -611,18 +670,7 @@ export function handleEssayKeydown(e) {
   } else if (['j', 'k', 'l'].includes(e.key.toLowerCase())) {
     const map = { j: 'unstarted', k: 'fuzzy', l: 'mastered' };
     const st = map[e.key.toLowerCase()];
-    state.progress.reviewMastery[q.id] = st;
-    state.progress.reviewMeta = state.progress.reviewMeta || {};
-    const prev = state.progress.reviewMeta[q.id] || { count: 0 };
-    const nextCount = prev.count + 1;
-    state.progress.reviewMeta[q.id] = { count: nextCount, lastReviewedAt: new Date().toISOString() };
-    saveProgress();
-    showToast(`快捷键打卡：${st === 'mastered' ? '✓ 已稳握' : st === 'fuzzy' ? '△ 模糊' : '○ 未背'}`);
-    if (state.essayTier === 'PRIORITY') {
-      renderEssays();
-    } else {
-      const card = $('essayList').querySelector('.essay-card');
-      if (card) syncMasteryButtons(card, st, nextCount);
-    }
+    const card = $('essayList').querySelector('.essay-card');
+    applyMasteryUpdate(q, st, card, '快捷键打卡：');
   }
 }

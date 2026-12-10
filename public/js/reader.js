@@ -2,7 +2,77 @@ import { $, escHtml, state, nav } from './state.js';
 
 const SUGGESTED_SEARCHES = ['中国式现代化', '两个确立', '新质生产力', '全过程人民民主', '自我革命'];
 
+let reqSeq = 0;
+
+function escapeRegExp(s) {
+  return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function splitHighlightTerms(raw) {
+  return [...new Set(String(raw || '').trim().split(/\s+/).filter(Boolean))].sort(
+    (a, b) => b.length - a.length
+  );
+}
+
+function highlightPlainText(rawText, terms) {
+  const text = String(rawText ?? '');
+  if (!terms.length || !text) return escHtml(text);
+  const re = new RegExp(terms.map(escapeRegExp).join('|'), 'gi');
+  let out = '';
+  let lastIdx = 0;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    if (m.index > lastIdx) out += escHtml(text.slice(lastIdx, m.index));
+    out += `<mark class="hl-mark">${escHtml(m[0])}</mark>`;
+    lastIdx = m.index + m[0].length;
+    if (m[0].length === 0) re.lastIndex++;
+  }
+  if (lastIdx < text.length) out += escHtml(text.slice(lastIdx));
+  return out;
+}
+
+function highlightTextNodes(root, terms) {
+  if (!root || !terms.length) return;
+  const re = new RegExp(terms.map(escapeRegExp).join('|'), 'gi');
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+      if (node.parentElement?.closest('button, script, style, mark')) return NodeFilter.FILTER_REJECT;
+      return NodeFilter.FILTER_ACCEPT;
+    },
+  });
+  const textNodes = [];
+  let cur;
+  while ((cur = walker.nextNode())) textNodes.push(cur);
+
+  for (const node of textNodes) {
+    const text = node.nodeValue;
+    re.lastIndex = 0;
+    if (!re.test(text)) continue;
+    re.lastIndex = 0;
+    const frag = document.createDocumentFragment();
+    let lastIdx = 0;
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      if (m.index > lastIdx) {
+        frag.appendChild(document.createTextNode(text.slice(lastIdx, m.index)));
+      }
+      const mark = document.createElement('mark');
+      mark.className = 'hl-mark';
+      mark.textContent = m[0];
+      frag.appendChild(mark);
+      lastIdx = m.index + m[0].length;
+      if (m[0].length === 0) re.lastIndex++;
+    }
+    if (lastIdx < text.length) {
+      frag.appendChild(document.createTextNode(text.slice(lastIdx)));
+    }
+    node.parentNode?.replaceChild(frag, node);
+  }
+}
+
 export async function loadReaderChapter(chId, highlightTerm = '') {
+  const seq = ++reqSeq;
   state.currentReaderChapter = chId;
   $('searchResultsView').classList.add('hidden');
   $('readerShell').classList.remove('hidden');
@@ -12,9 +82,28 @@ export async function loadReaderChapter(chId, highlightTerm = '') {
   const body = $('readerBody');
   body.innerHTML = '<p class="muted" style="text-indent:0;">正在加载本章正文...</p>';
 
-  const res = await fetch(`/api/chapter/${chId}`);
-  const u = await res.json();
-  const chQs = state.data.textbookReviewBank.questions.filter((q) => q.chapterId === chId);
+  let u;
+  try {
+    const res = await fetch(`/api/chapter/${encodeURIComponent(chId)}`);
+    if (seq !== reqSeq) return;
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    u = await res.json();
+    if (seq !== reqSeq) return;
+  } catch (err) {
+    if (seq !== reqSeq) return;
+    body.innerHTML = `
+      <div class="empty-box" style="padding:36px 16px;font-family:var(--font-sans);">
+        <div class="empty-emoji">!</div>
+        <h3 style="margin:0 0 6px;">章节正文加载失败</h3>
+        <p class="muted text-sm" style="margin:0 0 14px;">未能获取该章节内容（${escHtml(err?.message || '网络异常')}），请稍后重试。</p>
+        <button type="button" class="btn btn-primary" id="btnReaderRetry">重新加载本章</button>
+      </div>
+    `;
+    $('btnReaderRetry')?.addEventListener('click', () => loadReaderChapter(chId, highlightTerm));
+    return;
+  }
+
+  const chQs = (state.data?.textbookReviewBank?.questions || []).filter((q) => q.chapterId === chId);
 
   const renderProse = (paras) =>
     (paras || []).map((p) => `<p style="margin:0 0 12px;text-indent:2em;">${escHtml(p)}</p>`).join('');
@@ -23,7 +112,7 @@ export async function loadReaderChapter(chId, highlightTerm = '') {
     <div class="card-head" style="margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border);">
       <h1 style="margin:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
         <span>${escHtml(u.fullTitle)}</span>
-        <span class="pill pill-gray">P${u.pageStart || ''}–P${u.pageEnd || ''}</span>
+        <span class="pill pill-gray">P${escHtml(u.pageStart || '')}–P${escHtml(u.pageEnd || '')}</span>
       </h1>
       ${chQs.length ? `<button type="button" class="btn btn-xs btn-primary" id="btnReaderGoEssays">背本章 ${chQs.length} 道课后大题 →</button>` : ''}
     </div>
@@ -34,14 +123,14 @@ export async function loadReaderChapter(chId, highlightTerm = '') {
   }
   if (u.introParagraphs?.length) html += renderProse(u.introParagraphs);
   (u.subsections || []).forEach((sub) => {
-    html += `<h2>${escHtml(sub.label + sub.title)} <span class="muted text-xs" style="font-weight:500;">P${sub.pageStart}</span></h2>`;
+    html += `<h2>${escHtml((sub.label || '') + (sub.title || ''))} <span class="muted text-xs" style="font-weight:500;">P${escHtml(sub.pageStart || '')}</span></h2>`;
     html += renderProse(sub.paragraphs);
   });
   (u.sections || []).forEach((sec) => {
-    html += `<h2>${escHtml(sec.label + ' ' + sec.title)} <span class="muted text-xs" style="font-weight:500;">P${sec.pageStart}–P${sec.pageEnd}</span></h2>`;
+    html += `<h2>${escHtml((sec.label || '') + ' ' + (sec.title || ''))} <span class="muted text-xs" style="font-weight:500;">P${escHtml(sec.pageStart || '')}–P${escHtml(sec.pageEnd || '')}</span></h2>`;
     html += renderProse(sec.introParagraphs);
     (sec.subsections || []).forEach((sub) => {
-      html += `<h3>${escHtml(sub.label + sub.title)} <span class="muted text-xs" style="font-weight:500;">P${sub.pageStart}</span></h3>`;
+      html += `<h3>${escHtml((sub.label || '') + (sub.title || ''))} <span class="muted text-xs" style="font-weight:500;">P${escHtml(sub.pageStart || '')}</span></h3>`;
       html += renderProse(sub.paragraphs);
     });
   });
@@ -49,17 +138,20 @@ export async function loadReaderChapter(chId, highlightTerm = '') {
     html += `<div class="reader-box"><strong style="font-family:var(--font-sans);">本章小结</strong><p style="margin:6px 0 0;text-indent:2em;">${escHtml(u.summary)}</p></div>`;
   }
   if (u.footnotes?.length) {
-    html += `<div class="reader-box" style="font-family:var(--font-sans);"><strong>本章引文脚注（${u.footnotes.length}条）</strong><ul class="text-xs muted" style="margin:6px 0 0;padding-left:18px;line-height:1.7;">${u.footnotes.map((f) => `<li>[P${f.page}] ${escHtml(f.text)}</li>`).join('')}</ul></div>`;
+    html += `<div class="reader-box" style="font-family:var(--font-sans);"><strong>本章引文脚注（${u.footnotes.length}条）</strong><ul class="text-xs muted" style="margin:6px 0 0;padding-left:18px;line-height:1.7;">${u.footnotes.map((f) => `<li>[P${escHtml(f.page || '')}] ${escHtml(f.text)}</li>`).join('')}</ul></div>`;
   }
-  if (highlightTerm && highlightTerm.length >= 2) {
-    const safeH = escHtml(highlightTerm);
-    html = html.split(safeH).join(`<mark class="hl-mark">${safeH}</mark>`);
-  }
+
   body.innerHTML = html;
 
+  const hlTerms = splitHighlightTerms(highlightTerm);
+  if (hlTerms.length) {
+    highlightTextNodes(body, hlTerms);
+  }
+
   $('btnReaderGoEssays')?.addEventListener('click', () => nav.jumpToChapterEssays(chId));
-  if (highlightTerm) {
+  if (hlTerms.length) {
     setTimeout(() => {
+      if (seq !== reqSeq) return;
       const m = body.querySelector('.hl-mark');
       if (m) m.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }, 60);
@@ -67,21 +159,54 @@ export async function loadReaderChapter(chId, highlightTerm = '') {
 }
 
 export async function runGlobalSearch() {
-  const q = ($('globalSearchInput').value || '').trim();
+  const q = ($('globalSearchInput')?.value || '').trim();
   if (!q) return;
-  const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
-  const out = await res.json();
+  const seq = ++reqSeq;
+
+  let out;
+  try {
+    const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
+    if (seq !== reqSeq) return;
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    out = await res.json();
+    if (seq !== reqSeq) return;
+  } catch (err) {
+    if (seq !== reqSeq) return;
+    $('readerShell').classList.add('hidden');
+    $('btnClearSearch').classList.remove('hidden');
+    const box = $('searchResultsView');
+    box.classList.remove('hidden');
+    box.innerHTML = `
+      <div class="card empty-box">
+        <div class="empty-emoji">!</div>
+        <h3 style="margin:0 0 6px;">全书检索失败</h3>
+        <p class="muted text-sm" style="margin:0 0 14px;">检索“${escHtml(q)}”时发生错误（${escHtml(err?.message || '网络异常')}），请重试。</p>
+        <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary" id="btnSearchRetry">重新检索</button>
+          <button type="button" class="btn btn-secondary" id="btnSearchErrBack">返回章节阅读</button>
+        </div>
+      </div>
+    `;
+    $('btnSearchRetry')?.addEventListener('click', () => runGlobalSearch().then(() => nav.syncUrl(false)));
+    $('btnSearchErrBack')?.addEventListener('click', () => {
+      if ($('globalSearchInput')) $('globalSearchInput').value = '';
+      loadReaderChapter(state.currentReaderChapter);
+      nav.syncUrl(false);
+    });
+    return;
+  }
 
   $('readerShell').classList.add('hidden');
   $('btnClearSearch').classList.remove('hidden');
   const box = $('searchResultsView');
   box.classList.remove('hidden');
 
-  const totalHits =
-    (out.concepts?.length || 0) +
-    (out.reviewQuestions?.length || 0) +
-    (out.mcqs?.length || 0) +
-    (out.chunks?.length || 0);
+  const concepts = out.concepts || [];
+  const reviewQuestions = out.reviewQuestions || [];
+  const mcqs = out.mcqs || [];
+  const chunks = out.chunks || [];
+
+  const totalHits = concepts.length + reviewQuestions.length + mcqs.length + chunks.length;
 
   if (totalHits === 0) {
     box.innerHTML = `
@@ -109,71 +234,73 @@ export async function runGlobalSearch() {
     return;
   }
 
-  const hl = (txt) => escHtml(txt).split(escHtml(q)).join(`<mark class="hl-mark">${escHtml(q)}</mark>`);
+  const hlTerms = splitHighlightTerms(q);
+  const hl = (txt) => highlightPlainText(txt, hlTerms);
 
   let html = `
     <div class="card" style="padding:12px 16px;">
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
         <h3 style="margin:0;font-size:14.5px;">“${escHtml(q)}” 全书检索共命中 ${totalHits} 项</h3>
         <div class="q-badges">
-          <span class="pill pill-gray">概念 ${out.concepts.length}</span>
-          <span class="pill pill-gray">大题 ${out.reviewQuestions.length}</span>
-          <span class="pill pill-gray">选择 ${out.mcqs.length}</span>
-          <span class="pill pill-gray">原文 ${out.chunks.length}</span>
+          <span class="pill pill-gray">概念 ${concepts.length}</span>
+          <span class="pill pill-gray">大题 ${reviewQuestions.length}</span>
+          <span class="pill pill-gray">选择 ${mcqs.length}</span>
+          <span class="pill pill-gray">原文 ${chunks.length}</span>
         </div>
       </div>
     </div>
   `;
 
-  if (out.concepts.length) {
-    html += `<div class="card"><div class="card-head"><h3>命中核心概念（${out.concepts.length}）</h3></div>`;
-    out.concepts.forEach((c) => {
+  if (concepts.length) {
+    html += `<div class="card"><div class="card-head"><h3>命中核心概念（${concepts.length}）</h3></div>`;
+    concepts.forEach((c) => {
       html += `<div class="reader-box" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-        <div style="flex:1;min-width:200px;"><strong>${hl(c.name)}</strong><div class="text-xs muted" style="margin-top:3px;line-height:1.6;">${hl(c.summary)}</div></div>
+        <div style="flex:1;min-width:200px;"><strong>${hl(c.name)}</strong><div class="text-xs muted" style="margin-top:3px;line-height:1.6;">${hl(c.summary || '')}</div></div>
         <button type="button" class="btn btn-xs btn-soft" data-sr-concept="${escHtml(c.name)}">查看概念 →</button>
       </div>`;
     });
     html += `</div>`;
   }
 
-  if (out.reviewQuestions.length) {
-    html += `<div class="card"><div class="card-head"><h3>命中课后大题精答（${out.reviewQuestions.length}）</h3></div>`;
-    out.reviewQuestions.forEach((rq) => {
+  if (reviewQuestions.length) {
+    html += `<div class="card"><div class="card-head"><h3>命中课后大题精答（${reviewQuestions.length}）</h3></div>`;
+    reviewQuestions.forEach((rq) => {
+      const firstPt = (rq.answerPoints?.[0] || '').replace(/\{\{|\}\}/g, '');
       html += `<div class="reader-box">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span class="pill pill-red">${escHtml(rq.tier)}</span> <strong>${hl(rq.question)}</strong></div>
-          <button type="button" class="btn btn-xs btn-primary" data-sr-essay="${rq.id}">去背本题 →</button>
+          <button type="button" class="btn btn-xs btn-primary" data-sr-essay="${escHtml(rq.id)}">去背本题 →</button>
         </div>
-        <p style="margin:6px 0 0;font-size:13px;color:var(--text-secondary);line-height:1.65;">${hl(rq.answerPoints[0].replace(/\{\{|\}\}/g, ''))}</p>
+        <p style="margin:6px 0 0;font-size:13px;color:var(--text-secondary);line-height:1.65;">${hl(firstPt)}</p>
       </div>`;
     });
     html += `</div>`;
   }
 
-  if (out.mcqs.length) {
-    html += `<div class="card"><div class="card-head"><h3>命中 151 必考选择题（${out.mcqs.length}）</h3></div>`;
-    out.mcqs.forEach((m) => {
-      const ansOpt = m.options.find((o) => o.key === m.answer);
+  if (mcqs.length) {
+    html += `<div class="card"><div class="card-head"><h3>命中 151 必考选择题（${mcqs.length}）</h3></div>`;
+    mcqs.forEach((m) => {
+      const ansOpt = (m.options || []).find((o) => o.key === m.answer);
       html += `<div class="reader-box">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-          <div><strong>#${m.id}</strong> ${hl(m.stem)}</div>
-          <button type="button" class="btn btn-xs btn-secondary" data-sr-mcq="${m.id}">定位刷题 →</button>
+          <div><strong>#${escHtml(m.id)}</strong> ${hl(m.stem)}</div>
+          <button type="button" class="btn btn-xs btn-secondary" data-sr-mcq="${escHtml(m.id)}">定位刷题 →</button>
         </div>
-        <div style="margin-top:5px;color:var(--ok);font-weight:600;font-size:13px;">答案：${m.answer}. ${hl(ansOpt?.text || '')}</div>
+        <div style="margin-top:5px;color:var(--ok);font-weight:600;font-size:13px;">答案：${escHtml(m.answer)}. ${hl(ansOpt?.text || '')}</div>
       </div>`;
     });
     html += `</div>`;
   }
 
-  if (out.chunks.length) {
-    html += `<div class="card"><div class="card-head"><h3>命中教材原文切片（${out.chunks.length}）</h3></div>`;
-    out.chunks.forEach((c) => {
+  if (chunks.length) {
+    html += `<div class="card"><div class="card-head"><h3>命中教材原文切片（${chunks.length}）</h3></div>`;
+    chunks.forEach((c) => {
       html += `<div class="reader-box">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
-          <div class="q-badges"><span class="pill pill-blue">${escHtml(c.breadcrumb.join(' › '))}</span><span class="pill pill-gray">P${c.pageStart}</span></div>
+          <div class="q-badges"><span class="pill pill-blue">${escHtml((c.breadcrumb || []).join(' › '))}</span><span class="pill pill-gray">P${escHtml(c.pageStart || '')}</span></div>
           <div style="display:flex;gap:6px;align-items:center;">
-            <button type="button" class="page-ref-btn" data-sr-chunk="${c.chunkId}">侧栏高亮上下文</button>
-            <button type="button" class="btn btn-xs btn-ghost" data-sr-ch="${c.chapterId}">全屏读本章 →</button>
+            <button type="button" class="page-ref-btn" data-sr-chunk="${escHtml(c.chunkId)}">侧栏高亮上下文</button>
+            <button type="button" class="btn btn-xs btn-ghost" data-sr-ch="${escHtml(c.chapterId)}">全屏读本章 →</button>
           </div>
         </div>
         <p class="serif" style="margin:0;line-height:1.85;text-indent:2em;">${hl(c.text)}</p>
@@ -189,7 +316,7 @@ export async function runGlobalSearch() {
   box.querySelectorAll('[data-sr-chunk]').forEach((b) => {
     b.addEventListener('click', () => nav.openTextbook({
       chunkId: b.dataset.srChunk,
-      keywords: [q],
+      keywords: hlTerms.length ? hlTerms : [q],
       sourceLabel: `检索“${q}” · 教材上下文`,
     }));
   });

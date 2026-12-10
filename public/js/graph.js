@@ -5,7 +5,6 @@ import {
   saveProgress,
   nav,
   SPRINT_TASKS,
-  MOD_COLORS,
   MOD_COLOR_VARS,
   MOD_SOFT_VARS,
   getModColor,
@@ -22,13 +21,17 @@ let isGraphFullscreen = false;
 let heatmapMode = false;
 let graphSearchQuery = '';
 let inspectorCollapsed = false;
+let activeInspector = { kind: 'node', id: 'M1' };
 
 // Pan & Zoom state (SVG viewBox is 1:1 with #graphViewport CSS pixels)
+const MIN_SCALE = 0.28;
 let panX = 0;
 let panY = 0;
 let scale = 1;
 let isDragging = false;
 let dragMoved = false;
+let downClientX = 0;
+let downClientY = 0;
 let dragStartX = 0;
 let dragStartY = 0;
 let listenersBound = false;
@@ -44,14 +47,62 @@ const SELECTED_MOD_FILLS = {
   M4: '#047857',
 };
 
-const REL_COLORS = {
-  mainline: '#DC2626',
-  causal: '#7C3AED',
-  support: '#2563EB',
-  cross_progress: '#0891B2',
-  hierarchy: '#64748B',
-  spine: '#475569',
+const REL_COLOR_KEYS = ['mainline', 'causal', 'support', 'cross_progress', 'hierarchy', 'spine'];
+
+const REL_COLOR_VARS = {
+  mainline: '--rel-mainline',
+  causal: '--rel-causal',
+  support: '--rel-support',
+  cross_progress: '--rel-cross',
+  hierarchy: '--rel-hierarchy',
+  spine: '--rel-spine',
 };
+
+const REL_COLOR_FALLBACKS = {
+  light: {
+    mainline: '#DC2626',
+    causal: '#7C3AED',
+    support: '#2563EB',
+    cross_progress: '#0891B2',
+    hierarchy: '#64748B',
+    spine: '#475569',
+  },
+  dark: {
+    mainline: '#F87171',
+    causal: '#C084FC',
+    support: '#60A5FA',
+    cross_progress: '#22D3EE',
+    hierarchy: '#94A3B8',
+    spine: '#CBD5E1',
+  },
+};
+
+const BRIDGE_DARK_COLORS = {
+  B1: '#F87171',
+  B2: '#C084FC',
+  B3: '#FB923C',
+  B4: '#34D399',
+  B5: '#60A5FA',
+  B6: '#22D3EE',
+};
+
+function isDarkTheme() {
+  return document.documentElement.getAttribute('data-theme') === 'dark';
+}
+
+function getRelColor(type) {
+  const key = REL_COLOR_VARS[type] ? type : 'hierarchy';
+  const theme = isDarkTheme() ? 'dark' : 'light';
+  const fallback = REL_COLOR_FALLBACKS[theme][key] || (theme === 'dark' ? '#94A3B8' : '#64748B');
+  return `var(${REL_COLOR_VARS[key]}, ${fallback})`;
+}
+
+function getBridgeColor(bridgeOrId, rawColor) {
+  const id = typeof bridgeOrId === 'string' ? bridgeOrId : bridgeOrId?.id;
+  const base = rawColor || (typeof bridgeOrId === 'object' ? bridgeOrId?.color : null) || getRelColor('hierarchy');
+  if (isDarkTheme() && id && BRIDGE_DARK_COLORS[id]) return BRIDGE_DARK_COLORS[id];
+  return base;
+}
 
 const ATOM_CARD = { w: 216, h: 66, rx: 10 };
 const ATOM_COL_XS = [124, 392, 660, 928, 1196];
@@ -62,10 +113,19 @@ const ARROW_GAP = 3;
 function syncFullscreenUi() {
   $('graphShell')?.classList.toggle('fullscreen', isGraphFullscreen);
   $('btnExitFullscreenTop')?.classList.toggle('hidden', !isGraphFullscreen);
-  if ($('btnGraphFullscreen')) {
-    $('btnGraphFullscreen').textContent = isGraphFullscreen ? '退出全屏 (Esc)' : '全屏放大';
+  document.body.classList.toggle('graph-fs-open', isGraphFullscreen);
+}
+
+function enterGraphFullscreen() {
+  if (isGraphFullscreen) return false;
+  isGraphFullscreen = true;
+  if (window.innerWidth <= 1024) {
+    inspectorCollapsed = true;
+    $('graphShell')?.classList.toggle('inspector-collapsed', inspectorCollapsed);
   }
-  document.body.style.overflow = isGraphFullscreen ? 'hidden' : '';
+  syncFullscreenUi();
+  renderKnowledgeGraph({ fit: true });
+  return true;
 }
 
 export function exitGraphFullscreen() {
@@ -77,9 +137,11 @@ export function exitGraphFullscreen() {
 }
 
 export function toggleGraphFullscreen() {
-  isGraphFullscreen = !isGraphFullscreen;
-  syncFullscreenUi();
-  renderKnowledgeGraph({ fit: true });
+  if (isGraphFullscreen) {
+    exitGraphFullscreen();
+  } else {
+    enterGraphFullscreen();
+  }
 }
 
 function applyTransform() {
@@ -111,7 +173,7 @@ function fitToViewport(padding = 24) {
   if (!bbox || bbox.width <= 0 || bbox.height <= 0) return;
   const availW = Math.max(80, vw - padding * 2);
   const availH = Math.max(80, vh - padding * 2);
-  const nextScale = Math.min(1.25, Math.max(0.28, Math.min(availW / bbox.width, availH / bbox.height)));
+  const nextScale = Math.min(1.25, Math.max(MIN_SCALE, Math.min(availW / bbox.width, availH / bbox.height)));
   scale = nextScale;
   panX = (vw - bbox.width * scale) / 2 - bbox.x * scale;
   panY = (vh - bbox.height * scale) / 2 - bbox.y * scale;
@@ -119,7 +181,7 @@ function fitToViewport(padding = 24) {
 }
 
 function zoomAtPoint(cx, cy, factor) {
-  const nextScale = Math.min(2.6, Math.max(0.32, scale * factor));
+  const nextScale = Math.min(2.6, Math.max(MIN_SCALE, scale * factor));
   if (Math.abs(nextScale - scale) < 1e-4) return;
   panX = cx - (cx - panX) * (nextScale / scale);
   panY = cy - (cy - panY) * (nextScale / scale);
@@ -144,6 +206,17 @@ function splitTitleLines(text, maxSingle = 13) {
   if (s.length <= maxSingle) return [s];
   const mid = Math.ceil(s.length / 2);
   return [s.slice(0, mid), s.slice(mid)];
+}
+
+function hideGraphTooltip() {
+  $('graphTooltip')?.classList.add('hidden');
+}
+
+function clearSearchQuery() {
+  if (!graphSearchQuery) return;
+  graphSearchQuery = '';
+  const inp = $('graphSearchInput');
+  if (inp) inp.value = '';
 }
 
 function positionTooltip(tooltip, viewport, clientX, clientY) {
@@ -253,15 +326,18 @@ function getAtomHeatmapColors(st) {
 function formatInspectorCloze(raw, masked = true) {
   const escaped = escHtml(raw);
   const cls = masked ? 'cloze masked' : 'cloze revealed';
-  if (/\{\{.+?\}\}/.test(escaped)) {
-    return escaped
-      .replace(/【([^】]+)】/g, '<strong>【$1】</strong>')
-      .replace(/\{\{(.+?)\}\}/g, `<span class="${cls}" title="点击切换核对">$1</span>`);
-  }
-  if (/【[^】]+】/.test(escaped)) {
-    return escaped.replace(/【([^】]+)】/g, `<span class="${cls}" title="点击切换核对">【$1】</span>`);
-  }
-  return escaped;
+  const hasMustache = /\{\{[\s\S]+?\}\}/.test(escaped);
+  return escaped.replace(/(\{\{[\s\S]+?\}\})|(【[^】]+】)/g, (match, mustache, bracket) => {
+    if (mustache) {
+      return `<span class="${cls}" title="点击切换核对">${mustache.slice(2, -2)}</span>`;
+    }
+    if (bracket) {
+      return hasMustache
+        ? `<strong>${bracket}</strong>`
+        : `<span class="${cls}" title="点击切换核对">${bracket}</span>`;
+    }
+    return match;
+  });
 }
 
 // ==================== PORT-TO-PORT BEZIER ROUTING (ATOMS) ====================
@@ -293,7 +369,134 @@ function classifyEdgePorts(p1, p2) {
     : { kind: 'multi-col', sSide: 'left', tSide: 'right' };
 }
 
-function routeAtomEdges(edges, pos) {
+function rectsOverlap(a, b) {
+  return !(a.x2 <= b.x1 || a.x1 >= b.x2 || a.y2 <= b.y1 || a.y1 >= b.y2);
+}
+
+function evalCubicBezier(sp, c1, c2, tp, t) {
+  const mt = 1 - t;
+  const mt2 = mt * mt;
+  const t2 = t * t;
+  const x = mt2 * mt * sp.x + 3 * mt2 * t * c1.x + 3 * mt * t2 * c2.x + t2 * t * tp.x;
+  const y = mt2 * mt * sp.y + 3 * mt2 * t * c1.y + 3 * mt * t2 * c2.y + t2 * t * tp.y;
+  const tx = 3 * mt2 * (c1.x - sp.x) + 6 * mt * t * (c2.x - c1.x) + 3 * t2 * (tp.x - c2.x);
+  const ty = 3 * mt2 * (c1.y - sp.y) + 6 * mt * t * (c2.y - c1.y) + 3 * t2 * (tp.y - c2.y);
+  const len = Math.hypot(tx, ty) || 1;
+  return { x, y, nx: -ty / len, ny: tx / len };
+}
+
+function evalQuadBezier(sp, q, tp, t) {
+  const mt = 1 - t;
+  const x = mt * mt * sp.x + 2 * mt * t * q.x + t * t * tp.x;
+  const y = mt * mt * sp.y + 2 * mt * t * q.y + t * t * tp.y;
+  const tx = 2 * mt * (q.x - sp.x) + 2 * t * (tp.x - q.x);
+  const ty = 2 * mt * (q.y - sp.y) + 2 * t * (tp.y - q.y);
+  const len = Math.hypot(tx, ty) || 1;
+  return { x, y, nx: -ty / len, ny: tx / len };
+}
+
+function placeAtomEdgeLabel(r, pillW, pillH, nodeRects, placedPills) {
+  const tSamples = [0.5, 0.38, 0.62, 0.28, 0.72, 0.2, 0.8];
+  const normalOffsets = [22, -22, 38, -38];
+  const makeBox = (cx, cy) => ({
+    x1: cx - pillW / 2 - 2,
+    y1: cy - pillH / 2 - 2,
+    x2: cx + pillW / 2 + 2,
+    y2: cy + pillH / 2 + 2,
+  });
+  const countHits = (box) => {
+    let nodeHits = 0;
+    let pillHits = 0;
+    for (let i = 0; i < nodeRects.length; i++) {
+      if (rectsOverlap(box, nodeRects[i])) nodeHits++;
+    }
+    for (let i = 0; i < placedPills.length; i++) {
+      if (rectsOverlap(box, placedPills[i])) pillHits++;
+    }
+    return { nodeHits, pillHits, total: nodeHits * 3 + pillHits };
+  };
+
+  let best = null;
+  const tryPoint = (cx, cy) => {
+    const box = makeBox(cx, cy);
+    const hits = countHits(box);
+    if (hits.nodeHits === 0 && hits.pillHits === 0) {
+      placedPills.push(box);
+      return { x: cx, y: cy };
+    }
+    if (!best || hits.total < best.score) {
+      best = { x: cx, y: cy, box, score: hits.total };
+    }
+    return null;
+  };
+
+  const sampled = tSamples.map((t) => evalCubicBezier(r.sp, r.c1, r.c2, r.tp, t));
+  for (let i = 0; i < sampled.length; i++) {
+    const hit = tryPoint(sampled[i].x, sampled[i].y);
+    if (hit) return hit;
+  }
+  for (let j = 0; j < normalOffsets.length; j++) {
+    const off = normalOffsets[j];
+    for (let i = 0; i < sampled.length; i++) {
+      const pt = sampled[i];
+      const hit = tryPoint(pt.x + pt.nx * off, pt.y + pt.ny * off);
+      if (hit) return hit;
+    }
+  }
+  if (best) {
+    placedPills.push(best.box);
+    return { x: best.x, y: best.y };
+  }
+  const fallbackBox = makeBox(r.midX, r.midY);
+  placedPills.push(fallbackBox);
+  return { x: r.midX, y: r.midY };
+}
+
+function placeBridgeEdgeLabel(sp, q, tp, idx, pillW, pillH, nodeRects, placedPills) {
+  const t0 = 0.38 + (idx % 3) * 0.12;
+  const tList = [t0, 0.5, 0.32, 0.68, 0.24, 0.76];
+  const yOffsets = [0, -24, 24, -44, 44];
+  const makeBox = (cx, cy) => ({
+    x1: cx - pillW / 2 - 2,
+    y1: cy - pillH / 2 - 2,
+    x2: cx + pillW / 2 + 2,
+    y2: cy + pillH / 2 + 2,
+  });
+  const countHits = (box) => {
+    let nodeHits = 0;
+    let pillHits = 0;
+    for (let i = 0; i < nodeRects.length; i++) {
+      if (rectsOverlap(box, nodeRects[i])) nodeHits++;
+    }
+    for (let i = 0; i < placedPills.length; i++) {
+      if (rectsOverlap(box, placedPills[i])) pillHits++;
+    }
+    return { nodeHits, pillHits, total: pillHits * 4 + nodeHits };
+  };
+
+  let best = null;
+  for (let oi = 0; oi < yOffsets.length; oi++) {
+    const dy = yOffsets[oi];
+    for (let ti = 0; ti < tList.length; ti++) {
+      const pt = evalQuadBezier(sp, q, tp, tList[ti]);
+      const cx = pt.x;
+      const cy = pt.y + dy;
+      const box = makeBox(cx, cy);
+      const hits = countHits(box);
+      if (hits.pillHits === 0 && hits.nodeHits === 0) {
+        placedPills.push(box);
+        return { x: cx, y: cy };
+      }
+      if (!best || hits.total < best.score) {
+        best = { x: cx, y: cy, box, score: hits.total };
+      }
+    }
+  }
+  placedPills.push(best.box);
+  return { x: best.x, y: best.y };
+}
+
+function routeAtomEdges(edges, pos, laneTop = 52) {
   // Group edges per (nodeId, side) for port fan-out
   const portBuckets = new Map();
   const addBucket = (nodeId, side, edgeIdx, isTarget) => {
@@ -363,7 +566,7 @@ function routeAtomEdges(edges, pos) {
     } else if (kind === 'same-skip') {
       const dir = sSide === 'left' ? -1 : 1;
       const spanRows = Math.abs(p2.row - p1.row);
-      const bulge = 30 + Math.min(46, (spanRows - 1) * 14);
+      const bulge = Math.min(44, 24 + (spanRows - 1) * 10);
       c1x = sp.x + dir * bulge;
       c1y = sp.y;
       c2x = tp.x + dir * bulge;
@@ -383,10 +586,11 @@ function routeAtomEdges(edges, pos) {
       // Forward long edges arch upward; backward return edges arch downward
       const archMag = Math.min(118, 46 + (spanCols - 1) * 24);
       const archY = dc > 0 ? -archMag : archMag;
+      const minY = laneTop + 12;
       c1x = sp.x + dir * dx;
-      c1y = sp.y + archY;
+      c1y = Math.max(minY, sp.y + archY);
       c2x = tp.x - dir * dx;
-      c2y = tp.y + archY;
+      c2y = Math.max(minY, tp.y + archY);
     }
 
     const d = `M ${sp.x.toFixed(1)} ${sp.y.toFixed(1)} C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${tp.x.toFixed(1)} ${tp.y.toFixed(1)}`;
@@ -398,6 +602,10 @@ function routeAtomEdges(edges, pos) {
       d,
       midX,
       midY,
+      sp: { x: sp.x, y: sp.y },
+      c1: { x: c1x, y: c1y },
+      c2: { x: c2x, y: c2y },
+      tp: { x: tp.x, y: tp.y },
       sourcePort: { x: sp.borderX, y: sp.borderY },
       targetPort: { x: tp.borderX, y: tp.borderY },
     };
@@ -406,10 +614,17 @@ function routeAtomEdges(edges, pos) {
 
 // ==================== ATOM NETWORK GRAPH (6-LAYER SVG) ====================
 function renderAtomNetworkGraph(svg, { fit = false } = {}) {
+  hideGraphTooltip();
   const net = state.data.atomNetwork;
   if (!net) return;
   syncSvgViewBox();
   syncToolbarByLayout();
+
+  // Reset activeRelType if it does not exist in atom network before computing highlights
+  const presentRelTypes = new Set((net.edges || []).map((e) => e.type));
+  if (activeRelType !== 'ALL' && !presentRelTypes.has(activeRelType)) {
+    activeRelType = 'ALL';
+  }
 
   // Compute 5-column non-overlapping layout: M1 | M2 | M3a | M3b | M4
   const byMod = { M1: [], M2: [], M3: [], M4: [] };
@@ -472,7 +687,7 @@ function renderAtomNetworkGraph(svg, { fit = false } = {}) {
     });
   }
 
-  // Edge highlighting logic
+  // Edge highlighting logic (priority: searchActive > activeRelType > focusModule > selected-neighbors)
   const neighborEdgeColor = new Map(); // nodeId -> relation color of highlighted edge connected to selected
   net.edges.forEach((e, idx) => {
     const touchesSelected = e.source === selectedAtomId || e.target === selectedAtomId;
@@ -481,34 +696,34 @@ function renderAtomNetworkGraph(svg, { fit = false } = {}) {
       selectedNeighbors.add(e.target);
     }
 
-    if (activeRelType !== 'ALL') {
+    if (searchActive) {
+      if (searchHits.has(e.source) && searchHits.has(e.target)) {
+        hiEdges.add(idx);
+        if (touchesSelected) {
+          const other = e.source === selectedAtomId ? e.target : e.source;
+          neighborEdgeColor.set(other, getRelColor(e.type));
+        }
+      }
+    } else if (activeRelType !== 'ALL') {
       if (e.type === activeRelType) {
         hiEdges.add(idx);
         relFilterHits.add(e.source);
         relFilterHits.add(e.target);
-        neighborEdgeColor.set(e.source, REL_COLORS[e.type] || '#64748B');
-        neighborEdgeColor.set(e.target, REL_COLORS[e.type] || '#64748B');
-      }
-    } else if (searchActive) {
-      if (touchesSelected || (searchHits.has(e.source) && searchHits.has(e.target))) {
-        hiEdges.add(idx);
-        if (touchesSelected) {
-          const other = e.source === selectedAtomId ? e.target : e.source;
-          neighborEdgeColor.set(other, REL_COLORS[e.type] || '#64748B');
-        }
+        neighborEdgeColor.set(e.source, getRelColor(e.type));
+        neighborEdgeColor.set(e.target, getRelColor(e.type));
       }
     } else if (focusModule !== 'ALL') {
       if (modFilterHits.has(e.source) && modFilterHits.has(e.target)) {
         hiEdges.add(idx);
-      } else if (touchesSelected) {
-        hiEdges.add(idx);
-        const other = e.source === selectedAtomId ? e.target : e.source;
-        neighborEdgeColor.set(other, REL_COLORS[e.type] || '#64748B');
+        if (touchesSelected) {
+          const other = e.source === selectedAtomId ? e.target : e.source;
+          neighborEdgeColor.set(other, getRelColor(e.type));
+        }
       }
     } else if (touchesSelected) {
       hiEdges.add(idx);
       const other = e.source === selectedAtomId ? e.target : e.source;
-      neighborEdgeColor.set(other, REL_COLORS[e.type] || '#64748B');
+      neighborEdgeColor.set(other, getRelColor(e.type));
     }
   });
 
@@ -516,13 +731,13 @@ function renderAtomNetworkGraph(svg, { fit = false } = {}) {
   const filterHits = activeRelType !== 'ALL' ? relFilterHits : modFilterHits;
 
   // Route all edges with port fan-out
-  const routed = routeAtomEdges(net.edges, pos);
+  const routed = routeAtomEdges(net.edges, pos, laneTop);
 
   // Track highlighted port micro-dots on neighbor nodes
   const neighborPorts = new Map(); // nodeId -> Array<{x, y, color}>
   net.edges.forEach((e, idx) => {
     if (!hiEdges.has(idx) || !routed[idx]) return;
-    const col = REL_COLORS[e.type] || '#64748B';
+    const col = getRelColor(e.type);
     const r = routed[idx];
     if (e.source !== selectedAtomId) {
       if (!neighborPorts.has(e.source)) neighborPorts.set(e.source, []);
@@ -537,7 +752,8 @@ function renderAtomNetworkGraph(svg, { fit = false } = {}) {
   // <defs>: card clipPath + compact arrowheads
   let defs = `<defs>
     <clipPath id="atom-card-clip"><rect x="0" y="0" width="${ATOM_CARD.w}" height="${ATOM_CARD.h}" rx="${ATOM_CARD.rx}" /></clipPath>`;
-  Object.entries(REL_COLORS).forEach(([k, col]) => {
+  REL_COLOR_KEYS.forEach((k) => {
+    const col = getRelColor(k);
     defs += `<marker id="atom-arr-${k}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 1 1.5 L 9.5 5 L 1 8.5 z" fill="${col}" />
     </marker>`;
@@ -546,10 +762,10 @@ function renderAtomNetworkGraph(svg, { fit = false } = {}) {
 
   // Layer 1: layer-headers (column headers + subtle module swimlane tint)
   const swimlanes = [
-    { modId: 'M1', x: ATOM_COL_XS[0] - 118, w: 236, labelX: ATOM_COL_XS[0], label: 'M1 总 · 思想旗帜 (5核)' },
-    { modId: 'M2', x: ATOM_COL_XS[1] - 118, w: 236, labelX: ATOM_COL_XS[1], label: 'M2 魂 · 核心立场 (5核)' },
-    { modId: 'M3', x: ATOM_COL_XS[2] - 118, w: (ATOM_COL_XS[3] - ATOM_COL_XS[2]) + 236, labelX: (ATOM_COL_XS[2] + ATOM_COL_XS[3]) / 2, label: 'M3 体 · 五位一体与科教支撑 (12核)' },
-    { modId: 'M4', x: ATOM_COL_XS[4] - 118, w: 236, labelX: ATOM_COL_XS[4], label: 'M4 保 · 底线与自我革命 (7核)' },
+    { modId: 'M1', x: ATOM_COL_XS[0] - 118, w: 236, labelX: ATOM_COL_XS[0], label: `M1 总 · 思想旗帜 (${byMod.M1.length}核)` },
+    { modId: 'M2', x: ATOM_COL_XS[1] - 118, w: 236, labelX: ATOM_COL_XS[1], label: `M2 魂 · 核心立场 (${byMod.M2.length}核)` },
+    { modId: 'M3', x: ATOM_COL_XS[2] - 118, w: (ATOM_COL_XS[3] - ATOM_COL_XS[2]) + 236, labelX: (ATOM_COL_XS[2] + ATOM_COL_XS[3]) / 2, label: `M3 体 · 五位一体与科教支撑 (${byMod.M3.length}核)` },
+    { modId: 'M4', x: ATOM_COL_XS[4] - 118, w: 236, labelX: ATOM_COL_XS[4], label: `M4 保 · 底线与自我革命 (${byMod.M4.length}核)` },
   ];
 
   let layerHeaders = '';
@@ -564,6 +780,18 @@ function renderAtomNetworkGraph(svg, { fit = false } = {}) {
     `;
   });
 
+  // Collect node bounding boxes (+4px margin) for edge label collision avoidance
+  const atomNodeRects = [];
+  pos.forEach((p) => {
+    atomNodeRects.push({
+      x1: p.x - p.w / 2 - 4,
+      y1: p.y - p.h / 2 - 4,
+      x2: p.x + p.w / 2 + 4,
+      y2: p.y + p.h / 2 + 4,
+    });
+  });
+  const atomPlacedPills = [];
+
   // Layer 2 & Layer 4 & Layer 6: edges-bg, edges-hi, edge-labels
   let layerEdgesBg = '';
   let layerEdgesHi = '';
@@ -576,14 +804,15 @@ function renderAtomNetworkGraph(svg, { fit = false } = {}) {
     if (!isHi) {
       layerEdgesBg += `<path class="kg-atom-edge" data-ae-idx="${idx}" d="${r.d}" fill="none" stroke="var(--border-strong)" stroke-width="1" opacity="0.24" style="cursor:pointer;" />`;
     } else {
-      const col = REL_COLORS[e.type] || '#64748B';
+      const col = getRelColor(e.type);
       layerEdgesHi += `<path class="kg-atom-edge" data-ae-idx="${idx}" d="${r.d}" fill="none" stroke="${col}" stroke-width="2.3" opacity="0.94" marker-end="url(#atom-arr-${e.type})" style="cursor:pointer;" />`;
       if (e.label) {
         const shortLbl = truncateLabel(e.label, 8);
         const pillW = Math.max(46, shortLbl.length * 11 + 16);
         const pillH = 20;
+        const lblPos = placeAtomEdgeLabel(r, pillW, pillH, atomNodeRects, atomPlacedPills);
         layerEdgeLabels += `
-          <g class="kg-atom-edge-label" data-ae-idx="${idx}" transform="translate(${r.midX.toFixed(1)}, ${r.midY.toFixed(1)})" style="cursor:pointer;">
+          <g class="kg-atom-edge-label" data-ae-idx="${idx}" transform="translate(${lblPos.x.toFixed(1)}, ${lblPos.y.toFixed(1)})" style="cursor:pointer;">
             <rect x="${(-pillW / 2).toFixed(1)}" y="${(-pillH / 2).toFixed(1)}" width="${pillW}" height="${pillH}" rx="10"
               fill="var(--surface)" stroke="${col}" stroke-width="1.15" />
             <text x="0" y="3.8" text-anchor="middle" fill="var(--text)" font-size="10.5" font-weight="600">${escHtml(shortLbl)}</text>
@@ -788,6 +1017,7 @@ function renderAtomNetworkGraph(svg, { fit = false } = {}) {
   });
 
   const bindEdgeHover = (el) => {
+    if (!tooltip) return;
     const e = net.edges[Number(el.getAttribute('data-ae-idx'))];
     if (!e) return;
     el.addEventListener('mouseenter', (ev) => {
@@ -821,6 +1051,7 @@ function computeSpineWebPositions() {
       pos.set(m.id, { x: 326, y: modYs[i], w: 178, h: 66, rx: 10 });
       const chs = m.chapters;
       const cols = chs.length > 4 ? 4 : chs.length;
+      const totalRows = Math.ceil(chs.length / cols);
       chs.forEach((cid, idx) => {
         const row = Math.floor(idx / cols);
         const col = idx % cols;
@@ -831,6 +1062,10 @@ function computeSpineWebPositions() {
           w: 134,
           h: 46,
           rx: 9,
+          col,
+          row,
+          totalRows,
+          modId: m.id,
         });
       });
     });
@@ -943,6 +1178,7 @@ function getSpineWebHighlights() {
 }
 
 export function renderKnowledgeGraph({ fit = false } = {}) {
+  hideGraphTooltip();
   const svg = $('knowledgeGraphSvg');
   if (!svg || !state.data?.knowledgeGraph) return;
 
@@ -973,14 +1209,16 @@ export function renderKnowledgeGraph({ fit = false } = {}) {
   // <defs> markers
   let defs = `<defs>
     <marker id="arrow-spine" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 1 1.5 L 9.5 5 L 1 8.5 z" fill="var(--text-secondary)" />
+      <path d="M 1 1.5 L 9.5 5 L 1 8.5 z" fill="${getRelColor('spine')}" />
     </marker>`;
   state.data.macroArchitecture.bridges.forEach((b) => {
+    const bCol = getBridgeColor(b);
     defs += `<marker id="arrow-${b.id}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 1 1.5 L 9.5 5 L 1 8.5 z" fill="${b.color}" />
+      <path d="M 1 1.5 L 9.5 5 L 1 8.5 z" fill="${bCol}" />
     </marker>`;
   });
-  Object.entries(REL_COLORS).forEach(([k, col]) => {
+  REL_COLOR_KEYS.forEach((k) => {
+    const col = getRelColor(k);
     defs += `<marker id="arrow-rel-${k}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 1 1.5 L 9.5 5 L 1 8.5 z" fill="${col}" />
     </marker>`;
@@ -996,6 +1234,21 @@ export function renderKnowledgeGraph({ fit = false } = {}) {
     `;
   }
 
+  // Collect node bounding boxes (+4px margin) for bridge label collision avoidance
+  const spineNodeRects = [];
+  pos.forEach((p) => {
+    const hw = (p.w || (p.r ? p.r * 2 : 0)) / 2;
+    const hh = (p.h || (p.r ? p.r * 2 : 0)) / 2;
+    spineNodeRects.push({
+      x1: p.x - hw - 4,
+      y1: p.y - hh - 4,
+      x2: p.x + hw + 4,
+      y2: p.y + hh + 4,
+    });
+  });
+  const spinePlacedPills = [];
+  let bridgeLabelIdx = 0;
+
   // Edges -> layer-edges-bg, layer-edges-hi, layer-edge-labels
   let layerEdgesBg = '';
   let layerEdgesHi = '';
@@ -1009,19 +1262,21 @@ export function renderKnowledgeGraph({ fit = false } = {}) {
 
     const isBridge = Boolean(e.bridgeId);
     const isSpine = e.type === 'spine';
+    // Priority: searchActive > activeBridgeId > activeRelType > focusModule > selected-neighbors
     const isHi = searchActive
-      ? (e.source === selectedNodeId || e.target === selectedNodeId || (searchHits.has(e.source) && searchHits.has(e.target)))
+      ? (searchHits.has(e.source) && searchHits.has(e.target))
       : hiEdges.has(e.id);
 
-    const relCol = e.color || REL_COLORS[e.type] || '#64748B';
+    const relCol = isBridge
+      ? getBridgeColor(e.bridgeId, e.color)
+      : getRelColor(e.type);
     if (isHi) {
       if (e.source === selectedNodeId) neighborEdgeColor.set(e.target, relCol);
       if (e.target === selectedNodeId) neighborEdgeColor.set(e.source, relCol);
     }
 
     let d = '';
-    let midX = (p1.x + p2.x) / 2;
-    let midY = (p1.y + p2.y) / 2;
+    let bridgeQuad = null;
 
     if (graphLayout === 'spine') {
       if (isBridge) {
@@ -1030,30 +1285,40 @@ export function renderKnowledgeGraph({ fit = false } = {}) {
         const qx = (sp.x + tp.x) / 2 + (Math.abs(sp.y - tp.y) < 10 ? 0 : 44);
         const qy = (sp.y + tp.y) / 2 - (Math.abs(sp.y - tp.y) < 10 ? 38 : 0);
         d = `M ${sp.x.toFixed(1)} ${sp.y.toFixed(1)} Q ${qx.toFixed(1)} ${qy.toFixed(1)}, ${tp.x.toFixed(1)} ${tp.y.toFixed(1)}`;
-        midX = 0.25 * sp.x + 0.5 * qx + 0.25 * tp.x;
-        midY = 0.25 * sp.y + 0.5 * qy + 0.25 * tp.y;
+        bridgeQuad = { sp, q: { x: qx, y: qy }, tp };
       } else if (isSpine) {
         if (e.source === 'M4' && e.target === 'M1') {
           const sx = p1.x - p1.w / 2;
           const tx = p2.x - p2.w / 2 - ARROW_GAP;
-          const cx = sx - 52;
+          // Keep loop-back control point strictly within the [189, 237] gap between ROOT and M1..M4
+          const cx = sx - 30;
           d = `M ${sx} ${p1.y} C ${cx} ${p1.y}, ${cx} ${p2.y}, ${tx} ${p2.y}`;
-          midX = 0.125 * sx + 0.75 * cx + 0.125 * tx;
-          midY = (p1.y + p2.y) / 2;
         } else {
           const sy = p1.y + p1.h / 2;
           const ty = p2.y - p2.h / 2 - ARROW_GAP;
           d = `M ${p1.x} ${sy} L ${p2.x} ${ty}`;
-          midX = p1.x;
-          midY = (sy + ty) / 2;
+        }
+      } else if (p2.col != null && p2.col >= 1) {
+        // Multi-column chapter hierarchy edges: smooth bus routing along inter-row corridor
+        const sx = p1.x + (p1.w ? p1.w / 2 : 0);
+        const gap = isHi ? ARROW_GAP : 0;
+        if (p2.totalRows > 1) {
+          const corridorY = p1.y + 1; // Center of inter-row corridor (M3: 345, M4: 485)
+          const ty = p2.row === 0 ? (p2.y + p2.h / 2 + gap) : (p2.y - p2.h / 2 - gap);
+          const turnX = p2.x - 10;
+          d = `M ${sx.toFixed(1)} ${p1.y.toFixed(1)} L ${(sx + 20).toFixed(1)} ${corridorY.toFixed(1)} L ${turnX.toFixed(1)} ${corridorY.toFixed(1)} Q ${p2.x.toFixed(1)} ${corridorY.toFixed(1)}, ${p2.x.toFixed(1)} ${ty.toFixed(1)}`;
+        } else {
+          const busX = sx + 28;
+          const corridorY = p1.y + p2.h / 2 + 12;
+          const ty = p2.y + p2.h / 2 + gap;
+          const turnX = p2.x - 10;
+          d = `M ${sx.toFixed(1)} ${p1.y.toFixed(1)} C ${busX.toFixed(1)} ${p1.y.toFixed(1)}, ${busX.toFixed(1)} ${corridorY.toFixed(1)}, ${(busX + 16).toFixed(1)} ${corridorY.toFixed(1)} L ${turnX.toFixed(1)} ${corridorY.toFixed(1)} Q ${p2.x.toFixed(1)} ${corridorY.toFixed(1)}, ${p2.x.toFixed(1)} ${ty.toFixed(1)}`;
         }
       } else {
         const sx = p1.x + (p1.w ? p1.w / 2 : 0);
         const tx = p2.x - (p2.w ? p2.w / 2 : 0) - (isHi ? ARROW_GAP : 0);
         const cx = (sx + tx) / 2;
         d = `M ${sx.toFixed(1)} ${p1.y.toFixed(1)} C ${cx.toFixed(1)} ${p1.y.toFixed(1)}, ${cx.toFixed(1)} ${p2.y.toFixed(1)}, ${tx.toFixed(1)} ${p2.y.toFixed(1)}`;
-        midX = cx;
-        midY = (p1.y + p2.y) / 2;
       }
     } else {
       // Web layout: port-aware endpoints
@@ -1065,12 +1330,9 @@ export function renderKnowledgeGraph({ fit = false } = {}) {
         const qx = (sp.x + tp.x) * 0.34 + cx * 0.32;
         const qy = (sp.y + tp.y) * 0.34 + cy * 0.32;
         d = `M ${sp.x.toFixed(1)} ${sp.y.toFixed(1)} Q ${qx.toFixed(1)} ${qy.toFixed(1)}, ${tp.x.toFixed(1)} ${tp.y.toFixed(1)}`;
-        midX = 0.25 * sp.x + 0.5 * qx + 0.25 * tp.x;
-        midY = 0.25 * sp.y + 0.5 * qy + 0.25 * tp.y;
+        bridgeQuad = { sp, q: { x: qx, y: qy }, tp };
       } else {
         d = `M ${sp.x.toFixed(1)} ${sp.y.toFixed(1)} L ${tp.x.toFixed(1)} ${tp.y.toFixed(1)}`;
-        midX = (sp.x + tp.x) / 2;
-        midY = (sp.y + tp.y) / 2;
       }
     }
 
@@ -1085,12 +1347,14 @@ export function renderKnowledgeGraph({ fit = false } = {}) {
           : `marker-end="url(#arrow-rel-${e.type || 'hierarchy'})"`;
       layerEdgesHi += `<path class="kg-edge" data-edge-id="${e.id}" d="${d}" fill="none" stroke="${relCol}" stroke-width="2.3" ${dash ? `stroke-dasharray="${dash}"` : ''} opacity="0.92" ${marker} style="cursor:${isBridge ? 'pointer' : 'default'};" />`;
 
-      if (isBridge && e.label && (activeBridgeId !== 'ALL' || activeRelType !== 'ALL' || e.source === selectedNodeId || e.target === selectedNodeId)) {
+      if (isBridge && e.label && bridgeQuad && (searchActive || activeBridgeId !== 'ALL' || activeRelType !== 'ALL' || e.source === selectedNodeId || e.target === selectedNodeId)) {
         const shortLbl = truncateLabel(e.label, 8);
         const pillW = Math.max(46, shortLbl.length * 11 + 16);
         const pillH = 20;
+        const lblPos = placeBridgeEdgeLabel(bridgeQuad.sp, bridgeQuad.q, bridgeQuad.tp, bridgeLabelIdx, pillW, pillH, spineNodeRects, spinePlacedPills);
+        bridgeLabelIdx++;
         layerEdgeLabels += `
-          <g class="kg-edge-label" data-edge-id="${e.id}" transform="translate(${midX.toFixed(1)}, ${midY.toFixed(1)})" style="cursor:pointer;">
+          <g class="kg-edge-label" data-edge-id="${e.id}" transform="translate(${lblPos.x.toFixed(1)}, ${lblPos.y.toFixed(1)})" style="cursor:pointer;">
             <rect x="${(-pillW / 2).toFixed(1)}" y="${(-pillH / 2).toFixed(1)}" width="${pillW}" height="${pillH}" rx="10"
               fill="var(--surface)" stroke="${relCol}" stroke-width="1.15" />
             <text x="0" y="3.8" text-anchor="middle" fill="var(--text)" font-size="10.5" font-weight="600">${escHtml(shortLbl)}</text>
@@ -1282,6 +1546,7 @@ export function renderKnowledgeGraph({ fit = false } = {}) {
   });
 
   const bindSpineEdge = (el) => {
+    if (!tooltip) return;
     const eid = el.getAttribute('data-edge-id');
     const edge = edgeMap.get(eid);
     if (!edge?.bridgeId) return;
@@ -1289,6 +1554,10 @@ export function renderKnowledgeGraph({ fit = false } = {}) {
       if (dragMoved) return;
       ev.stopPropagation();
       activeBridgeId = activeBridgeId === edge.bridgeId ? 'ALL' : edge.bridgeId;
+      activeRelType = 'ALL';
+      focusModule = 'ALL';
+      syncFocusTabs();
+      clearSearchQuery();
       if ($('graphBridgeSelect')) $('graphBridgeSelect').value = activeBridgeId;
       renderKnowledgeGraph();
       renderBridgeInspector(edge.bridgeId);
@@ -1325,7 +1594,7 @@ function renderLegend() {
     `<span class="legend-item ${activeRelType === 'ALL' ? 'active' : ''}" data-rel="ALL">全部</span>` +
     rels.map((r) => `
       <span class="legend-item ${activeRelType === r.id ? 'active' : ''}" data-rel="${r.id}" title="${escHtml(r.desc)}">
-        <span class="legend-dot" style="background:${REL_COLORS[r.id] || r.color};"></span>${escHtml(r.label)}
+        <span class="legend-dot" style="background:${getRelColor(r.id)};"></span>${escHtml(r.label)}
       </span>
     `).join('');
 
@@ -1334,6 +1603,9 @@ function renderLegend() {
       const next = item.getAttribute('data-rel');
       activeRelType = activeRelType === next && next !== 'ALL' ? 'ALL' : next;
       activeBridgeId = 'ALL';
+      focusModule = 'ALL';
+      syncFocusTabs();
+      clearSearchQuery();
       if ($('graphBridgeSelect')) $('graphBridgeSelect').value = 'ALL';
       renderKnowledgeGraph();
     });
@@ -1347,6 +1619,7 @@ function renderAtomInspector(atomId) {
   if (!panel || !net) return;
   const a = net.nodes.find((n) => n.id === atomId) || net.nodes[0];
   if (!a) return;
+  activeInspector = { kind: 'atom', id: a.id };
   const q = state.data.textbookReviewBank.questions.find((x) => x.id === a.id);
   const modVar = MOD_COLOR_VARS[a.moduleId] || getModColor(a.moduleId);
   const modSoft = MOD_SOFT_VARS[a.moduleId] || 'var(--accent-soft)';
@@ -1362,7 +1635,7 @@ function renderAtomInspector(atomId) {
       <div class="q-badges" style="margin-bottom:6px;">
         <span class="pill pill-red">底层必背原子核</span>
         <span class="pill" style="background:${modSoft};color:${modVar};">${escHtml(shortChapterLabel(a.chapterTitle))}</span>
-        <span class="pill ${statusPillClass}">${statusPillText}</span>
+        <span class="pill ${statusPillClass}" id="insAtomStatusPill">${statusPillText}</span>
       </div>
       <h3 style="margin:4px 0 4px;font-size:15.5px;line-height:1.35;">${escHtml(a.short)}</h3>
       <p class="text-xs muted" style="margin:0 0 10px;">定位：${escHtml(a.role)} · ${escHtml(a.question)}</p>
@@ -1424,7 +1697,7 @@ function renderAtomInspector(atomId) {
             const other = nodeMap.get(otherId);
             if (!other) return '';
             const dir = e.source === a.id ? '→' : '←';
-            const edgeCol = REL_COLORS[e.type] || 'var(--border-strong)';
+            const edgeCol = getRelColor(e.type);
             return `<button class="inspector-link-item" data-pick-atom="${other.id}" style="border-left:3px solid ${edgeCol};">
               <strong>${dir} ${escHtml(other.short)}</strong>
               <div class="text-xs muted">${escHtml(e.label)}（${escHtml(shortChapterLabel(other.chapterTitle))}）</div>
@@ -1440,9 +1713,15 @@ function renderAtomInspector(atomId) {
     const btn = $('insToggleCloze');
     if (!btn) return;
     const clozes = [...panel.querySelectorAll('.cloze')];
+    if (clozes.length === 0) {
+      btn.classList.add('hidden');
+      return;
+    }
+    btn.classList.remove('hidden');
     const anyMasked = clozes.some((c) => c.classList.contains('masked'));
     btn.textContent = anyMasked ? '全部显示' : '挖空自测';
   };
+  syncClozeToggleBtn();
 
   panel.querySelectorAll('.cloze').forEach((sp) => {
     sp.addEventListener('click', () => {
@@ -1471,14 +1750,28 @@ function renderAtomInspector(atomId) {
   panel.querySelectorAll('[data-atom-st]').forEach((b) => {
     b.addEventListener('click', () => {
       const nst = b.dataset.atomSt;
+      const curSt = state.progress.reviewMastery[a.id] || 'unstarted';
+      if (curSt === nst) return;
       state.progress.reviewMastery[a.id] = nst;
       state.progress.reviewMeta = state.progress.reviewMeta || {};
       const prev = state.progress.reviewMeta[a.id] || { count: 0 };
       state.progress.reviewMeta[a.id] = { count: prev.count + 1, lastReviewedAt: new Date().toISOString() };
+
+      const pill = $('insAtomStatusPill');
+      if (pill) {
+        pill.className = `pill ${nst === 'mastered' ? 'pill-green' : nst === 'fuzzy' ? 'pill-amber' : 'pill-gray'}`;
+        pill.textContent = nst === 'mastered' ? '已稳握' : nst === 'fuzzy' ? '模糊' : '待背';
+      }
+      panel.querySelectorAll('[data-atom-st]').forEach((btn) => {
+        const s = btn.dataset.atomSt;
+        btn.classList.toggle('active-unstarted', s === 'unstarted' && nst === 'unstarted');
+        btn.classList.toggle('active-fuzzy', s === 'fuzzy' && nst === 'fuzzy');
+        btn.classList.toggle('active-mastered', s === 'mastered' && nst === 'mastered');
+      });
+
       saveProgress();
       updateArchitectureStats();
       renderKnowledgeGraph();
-      renderAtomInspector(a.id);
     });
   });
 
@@ -1513,13 +1806,16 @@ function renderBridgeInspector(bridgeId) {
   const panel = $('graphInspector');
   const b = state.data.macroArchitecture.bridges.find((x) => x.id === bridgeId);
   if (!b || !panel) return;
+  activeInspector = { kind: 'bridge', id: b.id };
   const tocMap = new Map(state.data.syllabusToc.map((u) => [u.id, u]));
   const cids = [b.from, ...b.targets];
   const qs = state.data.textbookReviewBank.questions.filter((q) => cids.includes(q.chapterId) && q.tier === '核心必背').slice(0, 8);
+  const bCol = getBridgeColor(b);
+  const bBg = isDarkTheme() ? `${bCol}26` : `${bCol}1a`;
 
   panel.innerHTML = `
     <div class="inspector-section">
-      <span class="pill" style="background:${b.color}20;color:${b.color};">${escHtml(b.relationLabel)}</span>
+      <span class="pill" style="background:${bBg};color:${bCol};">${escHtml(b.relationLabel)}</span>
       <h3 style="margin:6px 0 4px;font-size:15px;">${escHtml(b.title)}</h3>
       <p class="text-xs muted" style="margin:0;">${escHtml(b.explanation)}</p>
     </div>
@@ -1555,6 +1851,7 @@ export function renderInspector(nodeId) {
   if (!panel) return;
   const node = state.data.knowledgeGraph.nodes.find((n) => n.id === nodeId);
   if (!node) return;
+  activeInspector = { kind: 'node', id: node.id };
   const tocMap = new Map(state.data.syllabusToc.map((u) => [u.id, u]));
 
   if (node.type === 'root') {
@@ -1580,6 +1877,10 @@ export function renderInspector(nodeId) {
       b.addEventListener('click', () => {
         selectedNodeId = b.dataset.focusMod;
         focusModule = b.dataset.focusMod;
+        activeBridgeId = 'ALL';
+        activeRelType = 'ALL';
+        clearSearchQuery();
+        if ($('graphBridgeSelect')) $('graphBridgeSelect').value = 'ALL';
         syncFocusTabs();
         renderKnowledgeGraph();
         renderInspector(selectedNodeId);
@@ -1693,7 +1994,7 @@ export function renderInspector(nodeId) {
       <div class="inspector-section">
         <div class="inspector-section-title"><span>所属跨章知识桥</span><span>${chBridges.length} 条</span></div>
         <div class="inspector-list">
-          ${chBridges.map((b) => `<button class="inspector-link-item" data-hi-bridge="${b.id}" style="border-left:3px solid ${b.color};">${escHtml(b.title)}</button>`).join('')}
+          ${chBridges.map((b) => `<button class="inspector-link-item" data-hi-bridge="${b.id}" style="border-left:3px solid ${getBridgeColor(b)};">${escHtml(b.title)}</button>`).join('')}
         </div>
       </div>
     ` : ''}
@@ -1733,6 +2034,10 @@ export function renderInspector(nodeId) {
   panel.querySelectorAll('[data-hi-bridge]').forEach((b) => {
     b.addEventListener('click', () => {
       activeBridgeId = b.dataset.hiBridge;
+      activeRelType = 'ALL';
+      focusModule = 'ALL';
+      syncFocusTabs();
+      clearSearchQuery();
       if ($('graphBridgeSelect')) $('graphBridgeSelect').value = activeBridgeId;
       renderKnowledgeGraph();
       renderBridgeInspector(activeBridgeId);
@@ -1770,8 +2075,12 @@ function bindGraphControlsOnce() {
     bSel.addEventListener('change', () => {
       activeBridgeId = bSel.value;
       activeRelType = 'ALL';
+      focusModule = 'ALL';
+      syncFocusTabs();
+      clearSearchQuery();
       renderKnowledgeGraph();
       if (activeBridgeId !== 'ALL') renderBridgeInspector(activeBridgeId);
+      else renderInspector(selectedNodeId);
     });
   }
 
@@ -1793,6 +2102,7 @@ function bindGraphControlsOnce() {
       focusModule = b.dataset.focus;
       activeBridgeId = 'ALL';
       activeRelType = 'ALL';
+      clearSearchQuery();
       if ($('graphBridgeSelect')) $('graphBridgeSelect').value = 'ALL';
       syncFocusTabs();
       if (graphLayout === 'atoms') {
@@ -1810,6 +2120,7 @@ function bindGraphControlsOnce() {
   if (vp) {
     vp.addEventListener('wheel', (e) => {
       e.preventDefault();
+      hideGraphTooltip();
       const rect = vp.getBoundingClientRect();
       const mx = e.clientX - rect.left;
       const my = e.clientY - rect.top;
@@ -1818,20 +2129,27 @@ function bindGraphControlsOnce() {
     }, { passive: false });
 
     vp.addEventListener('mousedown', (e) => {
-      if (e.target.closest('button')) return;
+      hideGraphTooltip();
+      if (e.button !== 0 || e.target.closest('button')) return;
       isDragging = true;
       dragMoved = false;
+      downClientX = e.clientX;
+      downClientY = e.clientY;
       dragStartX = e.clientX - panX;
       dragStartY = e.clientY - panY;
     });
 
+    vp.addEventListener('mouseleave', () => {
+      hideGraphTooltip();
+    });
+
     window.addEventListener('mousemove', (e) => {
       if (!isDragging) return;
-      const nextX = e.clientX - dragStartX;
-      const nextY = e.clientY - dragStartY;
-      if (Math.abs(nextX - panX) > 3 || Math.abs(nextY - panY) > 3) dragMoved = true;
-      panX = nextX;
-      panY = nextY;
+      if (!dragMoved && Math.hypot(e.clientX - downClientX, e.clientY - downClientY) > 4) {
+        dragMoved = true;
+      }
+      panX = e.clientX - dragStartX;
+      panY = e.clientY - dragStartY;
       applyTransform();
     });
 
@@ -1841,9 +2159,22 @@ function bindGraphControlsOnce() {
       if (dragMoved) setTimeout(() => { dragMoved = false; }, 0);
     });
 
-    // ResizeObserver (100ms debounce) for auto-fit on view/fullscreen/inspector toggle
+    window.addEventListener('blur', () => {
+      isDragging = false;
+      dragMoved = false;
+    });
+
+    // ResizeObserver (100ms debounce) only when real dimensions change by >4px
+    let lastVpW = vp.clientWidth || 0;
+    let lastVpH = vp.clientHeight || 0;
     if (typeof ResizeObserver !== 'undefined') {
       resizeObserver = new ResizeObserver(() => {
+        const w = vp.clientWidth;
+        const h = vp.clientHeight;
+        if (w <= 0 || h <= 0) return;
+        if (Math.abs(w - lastVpW) <= 4 && Math.abs(h - lastVpH) <= 4) return;
+        lastVpW = w;
+        lastVpH = h;
         clearTimeout(resizeTimer);
         resizeTimer = setTimeout(() => {
           if (vp.clientWidth > 0 && vp.clientHeight > 0) fitToViewport(24);
@@ -1853,10 +2184,14 @@ function bindGraphControlsOnce() {
     }
   }
 
-  // Re-render SVG cleanly on theme switch
+  // Re-render SVG & active inspector cleanly on theme switch when architecture view is active
   if (typeof MutationObserver !== 'undefined' && !themeObserver) {
     themeObserver = new MutationObserver(() => {
-      if (state.data?.knowledgeGraph) renderKnowledgeGraph();
+      if (state.currentView !== 'architecture' || !state.data?.knowledgeGraph) return;
+      renderKnowledgeGraph();
+      if (activeInspector.kind === 'atom') renderAtomInspector(activeInspector.id);
+      else if (activeInspector.kind === 'bridge') renderBridgeInspector(activeInspector.id);
+      else if (activeInspector.kind === 'node') renderInspector(activeInspector.id);
     });
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   }
@@ -1871,7 +2206,6 @@ function bindGraphControlsOnce() {
     zoomAtPoint((vpEl?.clientWidth || 960) / 2, (vpEl?.clientHeight || 600) / 2, 0.84);
   });
   $('btnZoomReset')?.addEventListener('click', () => fitToViewport(24));
-  $('btnGraphFullscreen')?.addEventListener('click', toggleGraphFullscreen);
   $('btnGraphFullscreenFloat')?.addEventListener('click', toggleGraphFullscreen);
 
   $('btnToggleInspector')?.addEventListener('click', () => {
@@ -1935,10 +2269,10 @@ function updateArchitectureStats() {
     : 0;
 
   const tasksDone = SPRINT_TASKS.filter((t) => state.progress.sprintTasks[t.id]).length;
-  const essayScore = ((coreMastered + coreFuzzy * 0.4) / coreQs.length) * 35 + (allMastered / allQs.length) * 15;
-  const drillScore = (drillIdsDone.length / drills.length) * 20;
-  const mcqScore = (mcqRight / mcqTotal) * 20;
-  const taskScore = (tasksDone / SPRINT_TASKS.length) * 10;
+  const essayScore = ((coreMastered + coreFuzzy * 0.4) / (coreQs.length || 1)) * 35 + (allMastered / (allQs.length || 1)) * 15;
+  const drillScore = (drillIdsDone.length / (drills.length || 1)) * 20;
+  const mcqScore = (mcqRight / (mcqTotal || 1)) * 20;
+  const taskScore = (tasksDone / (SPRINT_TASKS.length || 1)) * 10;
   const readiness = Math.min(100, Math.round(essayScore + drillScore + mcqScore + taskScore));
 
   if ($('dashReadiness')) $('dashReadiness').textContent = `${readiness}%`;
@@ -1993,6 +2327,8 @@ function updateArchitectureStats() {
       smartBtn.onclick = () => {
         exitGraphFullscreen();
         state.mcqMode = 'shuffle';
+        state.mcqChapter = 'all';
+        state._mcqResetOnSwitch = true;
         nav.switchView('mcq');
       };
     }
@@ -2139,9 +2475,11 @@ export function renderArchitecture() {
           ${t.action ? `<button class="btn btn-xs btn-soft" style="flex-shrink:0;">${escHtml(t.actionLabel || '去执行')}</button>` : ''}
         `;
         wrap.querySelector('input').addEventListener('change', (e) => {
-          state.progress.sprintTasks[t.id] = e.target.checked;
+          const checked = e.target.checked;
+          state.progress.sprintTasks[t.id] = checked;
+          wrap.classList.toggle('done', checked);
           saveProgress();
-          renderArchitecture();
+          updateArchitectureStats();
         });
         wrap.querySelector('button')?.addEventListener('click', () => runTaskAction(t.action));
         col.appendChild(wrap);
@@ -2162,7 +2500,7 @@ export function renderArchitecture() {
     state.data.macroArchitecture.bridges.forEach((b) => {
       const card = document.createElement('div');
       card.className = 'bridge-card';
-      card.style.borderLeftColor = b.color;
+      card.style.borderLeftColor = getBridgeColor(b);
       const allCids = [b.from, ...b.targets];
       card.innerHTML = `
         <div class="bridge-title">
@@ -2182,6 +2520,9 @@ export function renderArchitecture() {
         }
         activeBridgeId = b.id;
         activeRelType = 'ALL';
+        focusModule = 'ALL';
+        syncFocusTabs();
+        clearSearchQuery();
         if ($('graphBridgeSelect')) $('graphBridgeSelect').value = b.id;
         renderKnowledgeGraph({ fit: true });
         renderBridgeInspector(b.id);

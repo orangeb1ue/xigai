@@ -56,7 +56,9 @@ function readProgress() {
 }
 
 function writeProgress(data) {
-  fs.writeFileSync(PROGRESS_PATH, JSON.stringify(data, null, 2), 'utf-8');
+  const tmp = PROGRESS_PATH + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf-8');
+  fs.renameSync(tmp, PROGRESS_PATH);
 }
 
 function searchAll(rawQuery) {
@@ -175,14 +177,26 @@ const server = http.createServer((req, res) => {
   }
 
   if (req.method === 'GET' && pathname.startsWith('/api/chapter/')) {
-    const id = pathname.replace('/api/chapter/', '').trim();
+    const raw = pathname.slice('/api/chapter/'.length).trim();
+    let id;
+    try {
+      id = decodeURIComponent(raw);
+    } catch {
+      return sendJson(res, 400, { error: 'Invalid URI encoding' });
+    }
     const unit = kbById.get(id);
     if (!unit) return sendJson(res, 404, { error: 'Chapter not found' });
     return sendJson(res, 200, unit);
   }
 
   if (req.method === 'GET' && pathname.startsWith('/api/chunk/')) {
-    const chunkId = decodeURIComponent(pathname.replace('/api/chunk/', '').trim());
+    const raw = pathname.slice('/api/chunk/'.length).trim();
+    let chunkId;
+    try {
+      chunkId = decodeURIComponent(raw);
+    } catch {
+      return sendJson(res, 400, { error: 'Invalid URI encoding' });
+    }
     const idx = chunkIndexById.get(chunkId);
     if (idx === undefined) return sendJson(res, 404, { error: 'Chunk not found' });
     const chunk = searchChunks[idx];
@@ -196,14 +210,29 @@ const server = http.createServer((req, res) => {
   }
 
   if (req.method === 'POST' && pathname === '/api/progress') {
-    let raw = '';
+    const chunks = [];
+    let totalBytes = 0;
+    let tooLarge = false;
     req.on('data', (chunk) => {
-      raw += chunk;
-      if (raw.length > 2_000_000) req.destroy();
+      if (tooLarge) return;
+      totalBytes += chunk.length;
+      if (totalBytes > 2_000_000) {
+        tooLarge = true;
+        sendJson(res, 413, { error: 'Payload too large' });
+        req.resume();
+        return;
+      }
+      chunks.push(chunk);
     });
     req.on('end', () => {
+      if (tooLarge) return;
       try {
-        writeProgress(JSON.parse(raw || '{}'));
+        const raw = Buffer.concat(chunks).toString('utf8');
+        const parsed = JSON.parse(raw || '{}');
+        if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+          return sendJson(res, 400, { error: 'Progress payload must be a JSON object' });
+        }
+        writeProgress(parsed);
         sendJson(res, 200, { ok: true });
       } catch {
         sendJson(res, 400, { error: 'Invalid JSON payload' });
@@ -212,9 +241,13 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  if (pathname.startsWith('/api/')) {
+    return sendJson(res, 404, { error: 'API endpoint not found' });
+  }
+
   const safePath = pathname === '/' ? '/index.html' : pathname;
   const filePath = path.normalize(path.join(PUBLIC_DIR, safePath));
-  if (!filePath.startsWith(PUBLIC_DIR)) {
+  if (!(filePath === PUBLIC_DIR || filePath.startsWith(PUBLIC_DIR + path.sep))) {
     res.writeHead(403);
     return res.end('Forbidden');
   }

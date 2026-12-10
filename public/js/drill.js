@@ -4,11 +4,12 @@ let selectedMods = new Set();
 let selectedPoints = new Set();
 let submitted = false;
 let currentOrder = [];
+let lastRenderedDrillId = null;
 
 const CHECK_SVG = '<svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.2 6.2 4.8 8.8 9.8 3.4"/></svg>';
 
 function shuffleIds(pool) {
-  const arr = pool.map((p) => p.id);
+  const arr = (pool || []).map((p) => p.id);
   for (let i = arr.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [arr[i], arr[j]] = [arr[j], arr[i]];
@@ -20,7 +21,27 @@ function resetDrillState(drill) {
   selectedMods = new Set();
   selectedPoints = new Set();
   submitted = false;
-  currentOrder = shuffleIds(drill.pointPool);
+  currentOrder = shuffleIds(drill?.pointPool || []);
+}
+
+function computeDrillScore(drill) {
+  const pointPool = drill.pointPool || [];
+  const targetModules = drill.targetModules || [];
+  const truePoints = pointPool.filter((p) => p.correct);
+  const hits = truePoints.filter((p) => selectedPoints.has(p.id)).length;
+  const falseAlarms = pointPool.filter((p) => !p.correct && selectedPoints.has(p.id)).length;
+  const modHits = targetModules.filter((m) => selectedMods.has(m)).length;
+  const modWrong = [...selectedMods].filter((m) => !targetModules.includes(m)).length;
+
+  const ptScore = truePoints.length > 0
+    ? Math.max(0, Math.round(((hits - falseAlarms * 0.5) / truePoints.length) * 80))
+    : 0;
+  const modScore = targetModules.length > 0
+    ? Math.max(0, Math.round(((modHits - modWrong * 0.5) / targetModules.length) * 20))
+    : 0;
+  const totalScore = Math.min(100, ptScore + modScore);
+
+  return { truePoints, hits, falseAlarms, modHits, modWrong, ptScore, modScore, totalScore };
 }
 
 function renderCheckIndicator(isSel) {
@@ -36,7 +57,7 @@ function renderCheckIndicator(isSel) {
     'transition:background-color 0.14s,border-color 0.14s,color 0.14s',
   ].join(';');
   const stateStyle = isSel
-    ? 'background:var(--info);border:1.5px solid var(--info);color:#FFFEFC;'
+    ? 'background:var(--info);border:1.5px solid var(--info);color:var(--on-info);'
     : 'background:var(--surface);border:1.5px solid var(--border-strong);color:transparent;';
   return `<span class="drill-check-box" aria-hidden="true" style="${baseStyle};${stateStyle}">${isSel ? CHECK_SVG : ''}</span>`;
 }
@@ -73,13 +94,26 @@ export function renderDrill() {
   });
 
   const filtered = state.drillType === 'ALL' ? allDrills : allDrills.filter((d) => d.type === state.drillType);
-  if (!filtered.some((d) => d.id === state.currentDrillId) && filtered.length) {
-    state.currentDrillId = filtered[0].id;
-    resetDrillState(filtered[0]);
+  const sidebar = $('drillSidebar');
+  const main = $('drillMain');
+  sidebar.innerHTML = '';
+
+  if (!filtered.length) {
+    lastRenderedDrillId = null;
+    main.innerHTML = `
+      <div class="empty-box" style="padding:40px 16px;">
+        <div class="empty-emoji">∅</div>
+        <h3 style="margin:0 0 6px;">当前题型下暂无实战演练</h3>
+        <p class="muted text-sm" style="margin:0;">请切换上方题型筛选继续演练。</p>
+      </div>
+    `;
+    return;
   }
 
-  const sidebar = $('drillSidebar');
-  sidebar.innerHTML = '';
+  if (!filtered.some((d) => d.id === state.currentDrillId)) {
+    state.currentDrillId = filtered[0].id;
+  }
+
   const hist = state.progress.drillHistory || {};
 
   filtered.forEach((d) => {
@@ -96,35 +130,32 @@ export function renderDrill() {
     btn.addEventListener('click', () => {
       state.currentDrillId = d.id;
       resetDrillState(d);
+      lastRenderedDrillId = d.id;
       nav.syncUrl(false);
       renderDrill();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     });
     sidebar.appendChild(btn);
   });
 
-  const drill = allDrills.find((d) => d.id === state.currentDrillId) || filtered[0];
+  const drill = filtered.find((d) => d.id === state.currentDrillId) || filtered[0];
   if (!drill) return;
-  if (!currentOrder.length || !drill.pointPool.some((p) => p.id === currentOrder[0])) {
+
+  if (drill.id !== lastRenderedDrillId) {
+    resetDrillState(drill);
+    lastRenderedDrillId = drill.id;
+  } else if (!currentOrder.length || !drill.pointPool.some((p) => p.id === currentOrder[0])) {
     currentOrder = shuffleIds(drill.pointPool);
   }
 
   const pointMap = new Map(drill.pointPool.map((p) => [p.id, p]));
   const mods = state.data.macroArchitecture.modules;
-  const main = $('drillMain');
 
   let scoreHtml = '';
   if (submitted) {
-    const truePoints = drill.pointPool.filter((p) => p.correct);
-    const hits = truePoints.filter((p) => selectedPoints.has(p.id)).length;
-    const falseAlarms = drill.pointPool.filter((p) => !p.correct && selectedPoints.has(p.id)).length;
-    const modHits = drill.targetModules.filter((m) => selectedMods.has(m)).length;
-    const modWrong = [...selectedMods].filter((m) => !drill.targetModules.includes(m)).length;
+    const { truePoints, hits, falseAlarms, totalScore } = computeDrillScore(drill);
 
-    const ptScore = Math.max(0, Math.round(((hits - falseAlarms * 0.5) / truePoints.length) * 80));
-    const modScore = Math.max(0, Math.round(((modHits - modWrong * 0.5) / drill.targetModules.length) * 20));
-    const totalScore = Math.min(100, ptScore + modScore);
-
-    const linkedQs = drill.linkedQuestionIds
+    const linkedQs = (drill.linkedQuestionIds || [])
       .map((qid) => state.data.textbookReviewBank.questions.find((q) => q.id === qid))
       .filter(Boolean);
 
@@ -146,7 +177,7 @@ export function renderDrill() {
         ${linkedQs.length ? `
           <div class="cross-row">
             <span class="cross-label">补弱直达</span>
-            ${linkedQs.map((q) => `<button type="button" class="ch-link-pill" data-drill-q="${q.id}">[${escHtml(q.chapterTitle)}] ${escHtml(q.question.slice(0, 18))}…</button>`).join('')}
+            ${linkedQs.map((q) => `<button type="button" class="ch-link-pill" data-drill-q="${escHtml(q.id)}">[${escHtml(q.chapterTitle)}] ${escHtml(q.question.slice(0, 18))}…</button>`).join('')}
           </div>
         ` : ''}
       </div>
@@ -157,7 +188,7 @@ export function renderDrill() {
     <div class="q-badges" style="margin-bottom:8px;">
       <span class="pill pill-red">${escHtml(drill.type)}</span>
       <span class="pill pill-amber">${escHtml(drill.difficulty)}</span>
-      <span class="pill pill-gray">涉及 ${drill.targetChapters.length} 个章节</span>
+      <span class="pill pill-gray">涉及 ${(drill.targetChapters || []).length} 个章节</span>
     </div>
     <h2 style="margin:0 0 8px;font-size:18px;line-height:1.4;">${escHtml(drill.title)}</h2>
     ${drill.material ? `<div class="drill-material">${escHtml(drill.material)}</div>` : ''}
@@ -169,12 +200,12 @@ export function renderDrill() {
         const isSel = selectedMods.has(m.id);
         let cls = 'drill-mod-btn';
         if (submitted) {
-          if (drill.targetModules.includes(m.id)) cls += ' is-right';
+          if ((drill.targetModules || []).includes(m.id)) cls += ' is-right';
           else if (isSel) cls += ' is-wrong';
         } else if (isSel) {
           cls += ' selected';
         }
-        return `<button type="button" class="${cls}" data-pick-mod="${m.id}" aria-pressed="${isSel}" ${submitted ? 'disabled' : ''}>${escHtml(m.spineRole)}</button>`;
+        return `<button type="button" class="${cls}" data-pick-mod="${escHtml(m.id)}" aria-pressed="${isSel}" ${submitted ? 'disabled' : ''}>${escHtml(m.spineRole)}</button>`;
       }).join('')}
     </div>
 
@@ -192,11 +223,11 @@ export function renderDrill() {
           if (p.correct && isSel) {
             cls += ' res-hit';
             indicator = renderResultBadge('✓', 'var(--ok)', 'color-mix(in srgb, var(--ok) 14%, transparent)');
-            extra = `<div class="text-xs" style="color:var(--ok);margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><span>命中采分点</span><button type="button" class="page-ref-btn" data-drill-ref="${p.id}">${escHtml(p.chapter)} ${escHtml(p.pageRef)} · 展开原文</button></div>`;
+            extra = `<div class="text-xs" style="color:var(--ok);margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><span>命中采分点</span><button type="button" class="page-ref-btn" data-drill-ref="${escHtml(p.id)}">${escHtml(p.chapter)} ${escHtml(p.pageRef)} · 展开原文</button></div>`;
           } else if (p.correct && !isSel) {
             cls += ' res-miss';
             indicator = renderResultBadge('△', 'var(--warn)', 'color-mix(in srgb, var(--warn) 16%, transparent)');
-            extra = `<div class="text-xs" style="color:var(--warn);margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><span>漏选必背采分点</span><button type="button" class="page-ref-btn" data-drill-ref="${p.id}">${escHtml(p.chapter)} ${escHtml(p.pageRef)} · 展开原文</button></div>`;
+            extra = `<div class="text-xs" style="color:var(--warn);margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><span>漏选必背采分点</span><button type="button" class="page-ref-btn" data-drill-ref="${escHtml(p.id)}">${escHtml(p.chapter)} ${escHtml(p.pageRef)} · 展开原文</button></div>`;
           } else if (!p.correct && isSel) {
             cls += ' res-wrong';
             indicator = renderResultBadge('✗', 'var(--accent)', 'color-mix(in srgb, var(--accent) 14%, transparent)');
@@ -219,7 +250,7 @@ export function renderDrill() {
         if (isSel) cls += ' selected';
         indicator = renderCheckIndicator(isSel);
         return `
-          <div class="${cls}" data-pick-pt="${p.id}" role="button" tabindex="0" aria-pressed="${isSel}">
+          <div class="${cls}" data-pick-pt="${escHtml(p.id)}" role="button" tabindex="0" aria-pressed="${isSel}">
             ${indicator}
             <div style="flex:1;min-width:0;">
               <div>${escHtml(p.text)}</div>
@@ -262,7 +293,7 @@ export function renderDrill() {
       if (box) {
         box.style.background = isSel ? 'var(--info)' : 'var(--surface)';
         box.style.borderColor = isSel ? 'var(--info)' : 'var(--border-strong)';
-        box.style.color = isSel ? '#FFFEFC' : 'transparent';
+        box.style.color = isSel ? 'var(--on-info)' : 'transparent';
         box.innerHTML = isSel ? CHECK_SVG : '';
       }
       updateSelectionSummary();
@@ -285,16 +316,7 @@ export function renderDrill() {
       }
       const scrollY = window.scrollY;
       submitted = true;
-      const truePoints = drill.pointPool.filter((p) => p.correct);
-      const hits = truePoints.filter((p) => selectedPoints.has(p.id)).length;
-      const falseAlarms = drill.pointPool.filter((p) => !p.correct && selectedPoints.has(p.id)).length;
-      const modHits = drill.targetModules.filter((m) => selectedMods.has(m)).length;
-      const modWrong = [...selectedMods].filter((m) => !drill.targetModules.includes(m)).length;
-      const score = Math.min(
-        100,
-        Math.max(0, Math.round(((hits - falseAlarms * 0.5) / truePoints.length) * 80)) +
-          Math.max(0, Math.round(((modHits - modWrong * 0.5) / drill.targetModules.length) * 20))
-      );
+      const { totalScore: score } = computeDrillScore(drill);
 
       state.progress.drillHistory = state.progress.drillHistory || {};
       const prev = state.progress.drillHistory[drill.id] || { attempts: 0, bestScore: 0 };
@@ -320,8 +342,10 @@ export function renderDrill() {
       if (next) {
         state.currentDrillId = next.id;
         resetDrillState(next);
+        lastRenderedDrillId = next.id;
         nav.syncUrl(false);
         renderDrill();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     });
     main.querySelectorAll('[data-drill-q]').forEach((b) => {
