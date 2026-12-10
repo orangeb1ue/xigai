@@ -1,0 +1,965 @@
+{
+  "version": "3.0.0",
+  "generatedAt": "2026-12-10T04:12:06.920Z",
+  "relationTypes": [
+    {
+      "id": "hierarchy",
+      "label": "总分统领",
+      "color": "#64748b",
+      "desc": "全书总纲 → 四大板块 → 18核心单元的树状统领结构"
+    },
+    {
+      "id": "spine",
+      "label": "逻辑递进",
+      "color": "#0f172a",
+      "desc": "总(M1) → 魂(M2) → 体(M3) → 保(M4) 全书内在逻辑闭环"
+    },
+    {
+      "id": "mainline",
+      "label": "主线贯穿",
+      "color": "#dc2626",
+      "desc": "中国式现代化等核心主线横向穿透多章大题"
+    },
+    {
+      "id": "causal",
+      "label": "理论/治理因果",
+      "color": "#9333ea",
+      "desc": "理论渊源、领导核心与制度执行间的因果支撑关系"
+    },
+    {
+      "id": "support",
+      "label": "价值/发展支撑",
+      "color": "#2563eb",
+      "desc": "以人民为中心、新发展理念对具体建设板块的支撑作用"
+    },
+    {
+      "id": "cross_progress",
+      "label": "内外递进",
+      "color": "#0891b2",
+      "desc": "国内安全强军与国际大国外交的统筹联动"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "ROOT",
+      "type": "root",
+      "label": "习近平新时代中国特色社会主义思想",
+      "shortLabel": "习概全书总纲",
+      "subtitle": "2023版 · 18核心单元 · 69课后大题 · 151必考选择",
+      "color": "#0f172a"
+    },
+    {
+      "id": "M1",
+      "type": "module",
+      "label": "板块一：总论基石与中心任务",
+      "shortLabel": "总 · 思想旗帜",
+      "subtitle": "举什么旗、走什么路、实现什么目标",
+      "coreLogic": "导论回答“科学理论从何而来、是什么体系”（两个结合、十个明确、十四个坚持、六个必须坚持）；第1章明确历史方位与总体布局（新时代、社会主要矛盾、四个自信、五位一体、四个全面）；第2章锚定中心任务与唯一路径（中国梦、中国式现代化）。",
+      "examFocus": "简答+论述最高产板块，几乎必出 1 道总论/现代化大题！",
+      "color": "#dc2626",
+      "essayCount": 10,
+      "coreEssayCount": 6,
+      "chapters": [
+        "ch00",
+        "ch01",
+        "ch02"
+      ]
+    },
+    {
+      "id": "ch00",
+      "type": "chapter",
+      "moduleId": "M1",
+      "label": "导论",
+      "title": "导论",
+      "fullTitle": "导论",
+      "pageRange": "P1–P13",
+      "color": "#dc2626",
+      "coreThesis": "导论回答“科学理论从何而来、是什么体系”（两个结合、十个明确、十四个坚持、六个必须坚持）；第1章明确历史方位与总体布局（新时代、社会主要矛盾、四个自信、五位一体、四个全面）；第2章",
+      "learningPoints": [],
+      "essayCount": 2,
+      "coreEssayCount": 2,
+      "mcqCount": 9,
+      "conceptIds": [
+        "c01",
+        "c02",
+        "c03",
+        "c04",
+        "c05",
+        "c06"
+      ],
+      "isPastExam": true
+    },
+    {
+      "id": "ch01",
+      "type": "chapter",
+      "moduleId": "M1",
+      "label": "第一章",
+      "title": "新时代坚持和发展中国特色社会主义",
+      "fullTitle": "第一章 新时代坚持和发展中国特色社会主义",
+      "pageRange": "P14–P34",
+      "color": "#dc2626",
+      "coreThesis": "中国特色社会主义是科学社会主义理论逻辑与中国社会发展历史逻辑的辩证统一,这条道路符合中国实际、反映中国人民意愿、适应时代发展要求,不仅走得对、走得通,而且走得稳、走得好。坚持和发展中国特色社会主义,必须坚定道路自信、理论…",
+      "learningPoints": [
+        "中国特色社会主义是历史和人民的选择",
+        "中国特色社会主义新时代的科学内涵",
+        "新时代伟大变革及其里程碑意义",
+        "全面贯彻党的基本理论、基本路线、基本方略"
+      ],
+      "essayCount": 4,
+      "coreEssayCount": 3,
+      "mcqCount": 10,
+      "conceptIds": [
+        "c07",
+        "c08",
+        "c09",
+        "c10"
+      ],
+      "isPastExam": true
+    },
+    {
+      "id": "ch02",
+      "type": "chapter",
+      "moduleId": "M1",
+      "label": "第二章",
+      "title": "以中国式现代化全面推进中华民族伟大复兴",
+      "fullTitle": "第二章 以中国式现代化全面推进中华民族伟大复兴",
+      "pageRange": "P34–P54",
+      "color": "#dc2626",
+      "coreThesis": "实现中华民族伟大复兴,是中华民族近代以来最伟大的梦想。新时代党团结带领人民全面建成小康社会,使中华民族伟大复兴向前迈出新的一大步,具有重要里程碑意义;党璧画的全面建成社会主义现代化强国总的战略,明确了到本世纪中叶把我国建…",
+      "learningPoints": [
+        "中华民族伟大复兴中国梦的内涵",
+        "全面建成小康社会的里程碑意义",
+        "中国式现代化的中国特色、本质要求和重大原则",
+        "推进中国式现代化需要正确处理的重大关系"
+      ],
+      "essayCount": 4,
+      "coreEssayCount": 1,
+      "mcqCount": 6,
+      "conceptIds": [
+        "c11",
+        "c12",
+        "c13",
+        "c14",
+        "c15"
+      ],
+      "isPastExam": false
+    },
+    {
+      "id": "M2",
+      "type": "module",
+      "label": "板块二：根本保证、立场与动力",
+      "shortLabel": "魂 · 核心立场",
+      "subtitle": "谁来领导、为了谁、靠什么推动",
+      "coreLogic": "第3章解决“谁来领导”（党的全面领导、两个维护）；第4章解决“为了谁、依靠谁”（以人民为中心、江山就是人民、共同富裕）；第5章解决“根本动力”（全面深化改革开放、国家治理现代化）。",
+      "examFocus": "任何材料题/论述题的万能升华底座，简答高频区。",
+      "color": "#ea580c",
+      "essayCount": 12,
+      "coreEssayCount": 5,
+      "chapters": [
+        "ch03",
+        "ch04",
+        "ch05"
+      ]
+    },
+    {
+      "id": "ch03",
+      "type": "chapter",
+      "moduleId": "M2",
+      "label": "第三章",
+      "title": "坚持党的全面领导",
+      "fullTitle": "第三章 坚持党的全面领导",
+      "pageRange": "P56–P73",
+      "color": "#ea580c",
+      "coreThesis": "中国特色社会主义最本质的特征是中国共产党领导,中国特色社会主义制度的最大优势是中国共产党领导,中国共产党是最高政治领导力量。党的十八大以来,以习近平同志为核心的党中央坚持和加强党的全面领导,党在应对各种风险挑战中发挥了中…",
+      "learningPoints": [
+        "中国共产党领导是中国特色社会主义最本质的特征",
+        "党的领导是全面的、系统的、整体的",
+        "维护党中央权威和集中统一领导的重大意义和实践要求",
+        "党的领导制度是我国的根本领导制度"
+      ],
+      "essayCount": 4,
+      "coreEssayCount": 2,
+      "mcqCount": 8,
+      "conceptIds": [
+        "c16",
+        "c17"
+      ],
+      "isPastExam": true
+    },
+    {
+      "id": "ch04",
+      "type": "chapter",
+      "moduleId": "M2",
+      "label": "第四章",
+      "title": "坚持以人民为中心",
+      "fullTitle": "第四章 坚持以人民为中心",
+      "pageRange": "P74–P90",
+      "color": "#ea580c",
+      "coreThesis": "人民是历史的创造者,是真正的英雄。江山就是人民,人民就是江山。人民是我们党执政的最大底气,也是党执政最深厚的根基。坚持人民至上要解决好为了谁、依靠谁、由谁来评价的问题。为人民谋幸福是中国共产党人的初心,人民对美好生活的向…",
+      "learningPoints": [
+        "“江山就是人民,人民就是江山”的深刻内涵",
+        "坚持人民至上的实践要求",
+        "扎实推动全体人民共同富裕的原则和思路"
+      ],
+      "essayCount": 4,
+      "coreEssayCount": 2,
+      "mcqCount": 8,
+      "conceptIds": [
+        "c18"
+      ],
+      "isPastExam": false
+    },
+    {
+      "id": "ch05",
+      "type": "chapter",
+      "moduleId": "M2",
+      "label": "第五章",
+      "title": "全面深化改革开放",
+      "fullTitle": "第五章 全面深化改革开放",
+      "pageRange": "P91–P111",
+      "color": "#ea580c",
+      "coreThesis": "改革开放是决定当代中国命运的关键一招,也是决定实现“两个一百年”奋斗目标、实现中华民族伟大复兴的关键一招。新时代全面深化改革开放是啃硬骨头、涉险滩的伟大实践,是一场深刻的革命。以习近平同志为核心的党中央牢牢把握全面深化改…",
+      "learningPoints": [
+        "新时代全面深化改革开放是一场深刻革命",
+        "坚持全面深化改革开放的正确方向",
+        "全面深化改革总目标",
+        "全面深化改革开放的正确方法论"
+      ],
+      "essayCount": 4,
+      "coreEssayCount": 1,
+      "mcqCount": 7,
+      "conceptIds": [
+        "c19"
+      ],
+      "isPastExam": false
+    },
+    {
+      "id": "M3",
+      "type": "module",
+      "label": "板块三：“五位一体”核心建设与战略支撑",
+      "shortLabel": "体 · 战略布局",
+      "subtitle": "经济、科教、民主、法治、文化、民生、生态",
+      "coreLogic": "全面建设社会主义现代化国家的主战场：经济高质量发展（第6章）+ 教育科技人才基础支撑（第7章）+ 政治建设双翼（第8章全过程人民民主 + 第9章全面依法治国）+ 文化强国（第10章）+ 社会民生（第11章）+ 生态文明（第12章）。",
+      "examFocus": "论述题（结合我国实际行动）和材料分析题的主力命题区！",
+      "color": "#2563eb",
+      "essayCount": 27,
+      "coreEssayCount": 15,
+      "chapters": [
+        "ch06",
+        "ch07",
+        "ch08",
+        "ch09",
+        "ch10",
+        "ch11",
+        "ch12"
+      ]
+    },
+    {
+      "id": "ch06",
+      "type": "chapter",
+      "moduleId": "M3",
+      "label": "第六章",
+      "title": "推动高质量发展",
+      "fullTitle": "第六章 推动高质量发展",
+      "pageRange": "P112–P134",
+      "color": "#2563eb",
+      "coreThesis": "高质量发展是新时代我国经济社会发展的鲜明主题,是全面建设社会主义现代化国家的首要任务。进入新发展阶段明确了我国发展的历史方位,我国经济已由高速增长阶段转向高质量发展阶段。贯彻新发展理念是关系我国发展全局的一场深刻变革,必…",
+      "learningPoints": [
+        "新发展理念的科学内涵和实践要求",
+        "高质量发展的深刻内涵和重大意义",
+        "坚持和完善社会主义基本经济制度",
+        "构建以国内大循环为主体、国内国际双循环相互促进的新发展格局"
+      ],
+      "essayCount": 4,
+      "coreEssayCount": 3,
+      "mcqCount": 6,
+      "conceptIds": [
+        "c20",
+        "c21",
+        "c22"
+      ],
+      "isPastExam": true
+    },
+    {
+      "id": "ch07",
+      "type": "chapter",
+      "moduleId": "M3",
+      "label": "第七章",
+      "title": "社会主义现代化建设的教育、科技、人才战略",
+      "fullTitle": "第七章 社会主义现代化建设的教育、科技、人才战略",
+      "pageRange": "P135–P156",
+      "color": "#2563eb",
+      "coreThesis": "教育、科技、人才是全面建设社会主义现代化国家的基础性、战略性支撑,建设教育强国、科技强国、人才强国具有内在一致性和相互支撑性。教育是国之大计、党之大计,在国家发展中具有基础性先导性全局性地位。必须坚持教育优先发展,把立德…",
+      "learningPoints": [
+        "教育、科技、人才是全面建设社会主义现代化国家的基础性、性支撑",
+        "教育是国之大计、党之大计",
+        "科技自立自强是国家强盛之基、安全之要",
+        "人才是实现民族振兴、赢得国际竞争主动的战略资源战略"
+      ],
+      "essayCount": 4,
+      "coreEssayCount": 2,
+      "mcqCount": 9,
+      "conceptIds": [
+        "c23"
+      ],
+      "isPastExam": false
+    },
+    {
+      "id": "ch08",
+      "type": "chapter",
+      "moduleId": "M3",
+      "label": "第八章",
+      "title": "发展全过程人民民主",
+      "fullTitle": "第八章 发展全过程人民民主",
+      "pageRange": "P157–P181",
+      "color": "#2563eb",
+      "coreThesis": "发展社会主义民主政治,建设社会主义政治文明,是中国共产党的一贯主张和不懈追求。党领导人民成功开辟和坚持了中国特色社会主义政治发展道路,人民民主成为社会主义国家的政治基石和社会主义制度的显著优势。党的十八大以来,以习近平同…",
+      "learningPoints": [
+        "坚定不移走中国特色社会主义政治发展道路",
+        "全过程人民民主是社会主义民主政治的本质属性",
+        "人民当家作主制度体系的主要内容",
+        "巩固和发展新时代爱国统一战线的重要意义"
+      ],
+      "essayCount": 4,
+      "coreEssayCount": 2,
+      "mcqCount": 11,
+      "conceptIds": [
+        "c24"
+      ],
+      "isPastExam": false
+    },
+    {
+      "id": "ch09",
+      "type": "chapter",
+      "moduleId": "M3",
+      "label": "第九章",
+      "title": "全面依法治国",
+      "fullTitle": "第九章 全面依法治国",
+      "pageRange": "P182–P199",
+      "color": "#2563eb",
+      "coreThesis": "全面依法治国是坚持和发展中国特色社会主义的本质要求和重要保障,是国家治理的一场深刻革命。全面推进依法治国总目标是建设中国特色社会主义法治体系、建设社会主义法治国家。全面依法治国必须坚持党的领导,坚持中国特色社会主义制度,…",
+      "learningPoints": [
+        "全面依法治国的重大意义",
+        "中国特色社会主义法治道路的核心要义和基本原则",
+        "中国特色社会主义法治体系的主要内容",
+        "加快推进法治中国建设的主要任务"
+      ],
+      "essayCount": 4,
+      "coreEssayCount": 3,
+      "mcqCount": 8,
+      "conceptIds": [
+        "c25"
+      ],
+      "isPastExam": true
+    },
+    {
+      "id": "ch10",
+      "type": "chapter",
+      "moduleId": "M3",
+      "label": "第十章",
+      "title": "建设社会主义文化强国",
+      "fullTitle": "第十章 建设社会主义文化强国",
+      "pageRange": "P200–P223",
+      "color": "#2563eb",
+      "coreThesis": "文化是一个国家、一个民族的灵魂,文化自信是更基础、更广泛、更深厚的自信。实现中华民族伟大复兴,必然要求坚定文化自信,推动中华文化繁荣兴盛,建设社会主义文化强国。要坚持马克思主义在意识形态领域指导地位的根本制度,大力加强马…",
+      "learningPoints": [
+        "文化自信是实现中华民族伟大复兴的强大精神力量",
+        "坚持马克思主义在意识形态领域指导地位的根本制度",
+        "培育和践行社会主义核心价值观的基本要求",
+        "中华文明的突出特性"
+      ],
+      "essayCount": 5,
+      "coreEssayCount": 2,
+      "mcqCount": 7,
+      "conceptIds": [
+        "c26"
+      ],
+      "isPastExam": false
+    },
+    {
+      "id": "ch11",
+      "type": "chapter",
+      "moduleId": "M3",
+      "label": "第十一章",
+      "title": "以保障和改善民生为重点加强社会建设",
+      "fullTitle": "第十一章 以保障和改善民生为重点加强社会建设",
+      "pageRange": "P224–P240",
+      "color": "#2563eb",
+      "coreThesis": "中国共产党干革命、搞建设、抓改革,都是为了让人民过上好日子。以习近平同志为核心的党中央紧紧抓住人民最关心最直接最现实的利益问题,坚持在发展中保障和改善民生,使人民的获得感成色更足、幸福感更可持续、安全感更有保障。全面建设…",
+      "learningPoints": [
+        "在发展中增进民生福祉",
+        "提高人民生活品质的主要着力点",
+        "加强和创新社会治理的意义和要求"
+      ],
+      "essayCount": 3,
+      "coreEssayCount": 2,
+      "mcqCount": 9,
+      "conceptIds": [
+        "c27"
+      ],
+      "isPastExam": false
+    },
+    {
+      "id": "ch12",
+      "type": "chapter",
+      "moduleId": "M3",
+      "label": "第十二章",
+      "title": "建设社会主义生态文明",
+      "fullTitle": "第十二章 建设社会主义生态文明",
+      "pageRange": "P241–P258",
+      "color": "#2563eb",
+      "coreThesis": "生态文明建设是关系中华民族永续发展的根本大计。建设美丽中国,是全面建设社会主义现代化国家的重要目标,是满足人民美好生活新期待的必然要求。党的十八大以来,以习近平同志为核心的党中央坚持绿水青山就是金山银山的理念,把生态文明…",
+      "learningPoints": [
+        "绿水青山就是金山银山的科学内涵",
+        "建设美丽中国的主要任务",
+        "全球环境治理的中国方案"
+      ],
+      "essayCount": 3,
+      "coreEssayCount": 1,
+      "mcqCount": 9,
+      "conceptIds": [
+        "c28"
+      ],
+      "isPastExam": true
+    },
+    {
+      "id": "M4",
+      "type": "module",
+      "label": "板块四：安全底线、统一外交与自我革命",
+      "shortLabel": "保 · 底线护航",
+      "subtitle": "守住底线、塑造环境、永葆生机",
+      "coreLogic": "护航强国复兴的五大支柱：总体国家安全观（第13章）、强军兴军（第14章）、一国两制与祖国统一（第15章）、大国外交与人类命运共同体（第16章），最终归结到党的建设伟大工程——全面从严治党与自我革命（第17章）。",
+      "examFocus": "第17章自我革命/政治建设为绝对重头戏，第13–16章易出结构化简答与外交材料题。",
+      "color": "#059669",
+      "essayCount": 20,
+      "coreEssayCount": 10,
+      "chapters": [
+        "ch13",
+        "ch14",
+        "ch15",
+        "ch16",
+        "ch17"
+      ]
+    },
+    {
+      "id": "ch13",
+      "type": "chapter",
+      "moduleId": "M4",
+      "label": "第十三章",
+      "title": "维护和塑造国家安全",
+      "fullTitle": "第十三章 维护和塑造国家安全",
+      "pageRange": "P259–P276",
+      "color": "#059669",
+      "coreThesis": "实现中华民族伟大复兴,保证人民安居乐业,国家安全是头等大事。进入新时代,我国面临复杂多变的国家安全形势。以习近平同志为核心的党中央准确把握国家安全形势变化新特点新趋势,创造性提出并发展总体国家安全观,统筹维护和塑造国家安…",
+      "learningPoints": [
+        "国家安全是民族复兴的根基",
+        "总体国家安全观的丰富内涵和指导意义",
+        "构建统筹各领域安全的新安全格局 4. 推进国家安全体系和能力现代化"
+      ],
+      "essayCount": 4,
+      "coreEssayCount": 1,
+      "mcqCount": 8,
+      "conceptIds": [
+        "c29"
+      ],
+      "isPastExam": false
+    },
+    {
+      "id": "ch14",
+      "type": "chapter",
+      "moduleId": "M4",
+      "label": "第十四章",
+      "title": "建设巩固国防和强大人民军队",
+      "fullTitle": "第十四章 建设巩固国防和强大人民军队",
+      "pageRange": "P277–P295",
+      "color": "#059669",
+      "coreThesis": "强国必须强军,军强才能国安。巩固国防和强大人民军队是新时代坚持和发展中国特色社会主义、实现中华民族伟大复兴的战略支撑。党在新时代的强军目标是建设一支听党指挥、能打胜仗、作风优良的人民军队,把人民军队建设成为世界一流军队。…",
+      "learningPoints": [
+        "建设巩固国防和强大人民军队的重大意义",
+        "党在新时代的强军目标",
+        "坚持党对人民军队绝对领导的根本原则和制度"
+      ],
+      "essayCount": 4,
+      "coreEssayCount": 2,
+      "mcqCount": 8,
+      "conceptIds": [
+        "c30"
+      ],
+      "isPastExam": false
+    },
+    {
+      "id": "ch15",
+      "type": "chapter",
+      "moduleId": "M4",
+      "label": "第十五章",
+      "title": "坚持“一国两制”和推进祖国完全统一",
+      "fullTitle": "第十五章 坚持“一国两制”和推进祖国完全统一",
+      "pageRange": "P296–P314",
+      "color": "#059669",
+      "coreThesis": "“一国两制”是中国特色社会主义的伟大创举。党的十八大以来,以习近平同志为核心的党中央继承和发展我们党关于“一国两制”的科学理论,深刻总结“一国两制”的成功实践经验,系统阐发了新时代坚持和完善“一国两制”的基本立场和重大原…",
+      "learningPoints": [
+        "“一国两制”的科学内涵和重大意义",
+        "新时代“一国两制”在香港、澳门的成功实践",
+        "新时代党解决台湾问题的总体方略"
+      ],
+      "essayCount": 3,
+      "coreEssayCount": 1,
+      "mcqCount": 7,
+      "conceptIds": [
+        "c31"
+      ],
+      "isPastExam": false
+    },
+    {
+      "id": "ch16",
+      "type": "chapter",
+      "moduleId": "M4",
+      "label": "第十六章",
+      "title": "中国特色大国外交和推动构建人类命运共同体",
+      "fullTitle": "第十六章 中国特色大国外交和推动构建人类命运共同体",
+      "pageRange": "P315–P336",
+      "color": "#059669",
+      "coreThesis": "当今世界正经历百年未有之大变局。面对“世界怎么了、我们怎么办”的时代课题,以习近平同志为核心的党中央统筹国内国际两个大局,积极推进重大外交理论和实践创新,指引外交工作取得全方位、开创性历史成就。要坚定奉行独立自主的和平外…",
+      "learningPoints": [
+        "当今世界正经历百年未有之大变局",
+        "全面推进中国特色大国外交的原则和布局",
+        "推动构建人类命运共同体的丰富内涵和实践成果"
+      ],
+      "essayCount": 5,
+      "coreEssayCount": 2,
+      "mcqCount": 6,
+      "conceptIds": [
+        "c32"
+      ],
+      "isPastExam": false
+    },
+    {
+      "id": "ch17",
+      "type": "chapter",
+      "moduleId": "M4",
+      "label": "第十七章",
+      "title": "全面从严治党",
+      "fullTitle": "第十七章 全面从严治党",
+      "pageRange": "P337–P362",
+      "color": "#059669",
+      "coreThesis": "全面从严治党是新时代党的建设的鲜明主题,是党永葆生机活力、走好新的赶考之路的必由之路。党的十八大以来,以习近平同志为核心的党中央坚持和加强党的全面领导,坚持党要管党、全面从严治党,以党的政治建Ο 《马克思恩格斯全集》第三…",
+      "learningPoints": [
+        "全面从严治党是新时代党的建设的鲜明主题",
+        "以党的政治建设统领党的建设各项工作",
+        "反腐败斗争取得压倒性胜利并全面巩固",
+        "党的自我革命是跳出历史周期率的第二个答案"
+      ],
+      "essayCount": 4,
+      "coreEssayCount": 4,
+      "mcqCount": 14,
+      "conceptIds": [
+        "c33"
+      ],
+      "isPastExam": false
+    }
+  ],
+  "edges": [
+    {
+      "id": "spine-1",
+      "source": "M1",
+      "target": "M2",
+      "type": "spine",
+      "label": "确立核心与立场"
+    },
+    {
+      "id": "spine-2",
+      "source": "M2",
+      "target": "M3",
+      "type": "spine",
+      "label": "统领五位一体建设"
+    },
+    {
+      "id": "spine-3",
+      "source": "M3",
+      "target": "M4",
+      "type": "spine",
+      "label": "安全外交与党建护航"
+    },
+    {
+      "id": "spine-4",
+      "source": "M4",
+      "target": "M1",
+      "type": "spine",
+      "label": "自我革命永葆先进性"
+    },
+    {
+      "id": "hier-root-M1",
+      "source": "ROOT",
+      "target": "M1",
+      "type": "hierarchy",
+      "label": "总分统领"
+    },
+    {
+      "id": "hier-M1-ch00",
+      "source": "M1",
+      "target": "ch00",
+      "type": "hierarchy",
+      "label": "板块涵盖"
+    },
+    {
+      "id": "hier-M1-ch01",
+      "source": "M1",
+      "target": "ch01",
+      "type": "hierarchy",
+      "label": "板块涵盖"
+    },
+    {
+      "id": "hier-M1-ch02",
+      "source": "M1",
+      "target": "ch02",
+      "type": "hierarchy",
+      "label": "板块涵盖"
+    },
+    {
+      "id": "hier-root-M2",
+      "source": "ROOT",
+      "target": "M2",
+      "type": "hierarchy",
+      "label": "总分统领"
+    },
+    {
+      "id": "hier-M2-ch03",
+      "source": "M2",
+      "target": "ch03",
+      "type": "hierarchy",
+      "label": "板块涵盖"
+    },
+    {
+      "id": "hier-M2-ch04",
+      "source": "M2",
+      "target": "ch04",
+      "type": "hierarchy",
+      "label": "板块涵盖"
+    },
+    {
+      "id": "hier-M2-ch05",
+      "source": "M2",
+      "target": "ch05",
+      "type": "hierarchy",
+      "label": "板块涵盖"
+    },
+    {
+      "id": "hier-root-M3",
+      "source": "ROOT",
+      "target": "M3",
+      "type": "hierarchy",
+      "label": "总分统领"
+    },
+    {
+      "id": "hier-M3-ch06",
+      "source": "M3",
+      "target": "ch06",
+      "type": "hierarchy",
+      "label": "板块涵盖"
+    },
+    {
+      "id": "hier-M3-ch07",
+      "source": "M3",
+      "target": "ch07",
+      "type": "hierarchy",
+      "label": "板块涵盖"
+    },
+    {
+      "id": "hier-M3-ch08",
+      "source": "M3",
+      "target": "ch08",
+      "type": "hierarchy",
+      "label": "板块涵盖"
+    },
+    {
+      "id": "hier-M3-ch09",
+      "source": "M3",
+      "target": "ch09",
+      "type": "hierarchy",
+      "label": "板块涵盖"
+    },
+    {
+      "id": "hier-M3-ch10",
+      "source": "M3",
+      "target": "ch10",
+      "type": "hierarchy",
+      "label": "板块涵盖"
+    },
+    {
+      "id": "hier-M3-ch11",
+      "source": "M3",
+      "target": "ch11",
+      "type": "hierarchy",
+      "label": "板块涵盖"
+    },
+    {
+      "id": "hier-M3-ch12",
+      "source": "M3",
+      "target": "ch12",
+      "type": "hierarchy",
+      "label": "板块涵盖"
+    },
+    {
+      "id": "hier-root-M4",
+      "source": "ROOT",
+      "target": "M4",
+      "type": "hierarchy",
+      "label": "总分统领"
+    },
+    {
+      "id": "hier-M4-ch13",
+      "source": "M4",
+      "target": "ch13",
+      "type": "hierarchy",
+      "label": "板块涵盖"
+    },
+    {
+      "id": "hier-M4-ch14",
+      "source": "M4",
+      "target": "ch14",
+      "type": "hierarchy",
+      "label": "板块涵盖"
+    },
+    {
+      "id": "hier-M4-ch15",
+      "source": "M4",
+      "target": "ch15",
+      "type": "hierarchy",
+      "label": "板块涵盖"
+    },
+    {
+      "id": "hier-M4-ch16",
+      "source": "M4",
+      "target": "ch16",
+      "type": "hierarchy",
+      "label": "板块涵盖"
+    },
+    {
+      "id": "hier-M4-ch17",
+      "source": "M4",
+      "target": "ch17",
+      "type": "hierarchy",
+      "label": "板块涵盖"
+    },
+    {
+      "id": "bridge-B1-ch02-ch06",
+      "source": "ch02",
+      "target": "ch06",
+      "type": "mainline",
+      "bridgeId": "B1",
+      "bridgeTitle": "主线桥：中国式现代化（第2章）串联全书",
+      "label": "总分统领",
+      "explanation": "中国式现代化的五大特征与本质要求，直接对应：高质量发展（第6章）、科教人才支撑（第7章）、全过程人民民主（第8章）、物质与精神文明相协调（第10章）、人与自然和谐共生（第12章）、走和平发展道路与人类命运共同体（第16章），根本保证是党的领导与自我革命（第3/17章）。考场写任何大题都可以用中国式现代化拔高立意！",
+      "color": "#dc2626"
+    },
+    {
+      "id": "bridge-B1-ch02-ch07",
+      "source": "ch02",
+      "target": "ch07",
+      "type": "mainline",
+      "bridgeId": "B1",
+      "bridgeTitle": "主线桥：中国式现代化（第2章）串联全书",
+      "label": "总分统领",
+      "explanation": "中国式现代化的五大特征与本质要求，直接对应：高质量发展（第6章）、科教人才支撑（第7章）、全过程人民民主（第8章）、物质与精神文明相协调（第10章）、人与自然和谐共生（第12章）、走和平发展道路与人类命运共同体（第16章），根本保证是党的领导与自我革命（第3/17章）。考场写任何大题都可以用中国式现代化拔高立意！",
+      "color": "#dc2626"
+    },
+    {
+      "id": "bridge-B1-ch02-ch08",
+      "source": "ch02",
+      "target": "ch08",
+      "type": "mainline",
+      "bridgeId": "B1",
+      "bridgeTitle": "主线桥：中国式现代化（第2章）串联全书",
+      "label": "总分统领",
+      "explanation": "中国式现代化的五大特征与本质要求，直接对应：高质量发展（第6章）、科教人才支撑（第7章）、全过程人民民主（第8章）、物质与精神文明相协调（第10章）、人与自然和谐共生（第12章）、走和平发展道路与人类命运共同体（第16章），根本保证是党的领导与自我革命（第3/17章）。考场写任何大题都可以用中国式现代化拔高立意！",
+      "color": "#dc2626"
+    },
+    {
+      "id": "bridge-B1-ch02-ch10",
+      "source": "ch02",
+      "target": "ch10",
+      "type": "mainline",
+      "bridgeId": "B1",
+      "bridgeTitle": "主线桥：中国式现代化（第2章）串联全书",
+      "label": "总分统领",
+      "explanation": "中国式现代化的五大特征与本质要求，直接对应：高质量发展（第6章）、科教人才支撑（第7章）、全过程人民民主（第8章）、物质与精神文明相协调（第10章）、人与自然和谐共生（第12章）、走和平发展道路与人类命运共同体（第16章），根本保证是党的领导与自我革命（第3/17章）。考场写任何大题都可以用中国式现代化拔高立意！",
+      "color": "#dc2626"
+    },
+    {
+      "id": "bridge-B1-ch02-ch12",
+      "source": "ch02",
+      "target": "ch12",
+      "type": "mainline",
+      "bridgeId": "B1",
+      "bridgeTitle": "主线桥：中国式现代化（第2章）串联全书",
+      "label": "总分统领",
+      "explanation": "中国式现代化的五大特征与本质要求，直接对应：高质量发展（第6章）、科教人才支撑（第7章）、全过程人民民主（第8章）、物质与精神文明相协调（第10章）、人与自然和谐共生（第12章）、走和平发展道路与人类命运共同体（第16章），根本保证是党的领导与自我革命（第3/17章）。考场写任何大题都可以用中国式现代化拔高立意！",
+      "color": "#dc2626"
+    },
+    {
+      "id": "bridge-B1-ch02-ch16",
+      "source": "ch02",
+      "target": "ch16",
+      "type": "mainline",
+      "bridgeId": "B1",
+      "bridgeTitle": "主线桥：中国式现代化（第2章）串联全书",
+      "label": "总分统领",
+      "explanation": "中国式现代化的五大特征与本质要求，直接对应：高质量发展（第6章）、科教人才支撑（第7章）、全过程人民民主（第8章）、物质与精神文明相协调（第10章）、人与自然和谐共生（第12章）、走和平发展道路与人类命运共同体（第16章），根本保证是党的领导与自我革命（第3/17章）。考场写任何大题都可以用中国式现代化拔高立意！",
+      "color": "#dc2626"
+    },
+    {
+      "id": "bridge-B1-ch02-ch17",
+      "source": "ch02",
+      "target": "ch17",
+      "type": "mainline",
+      "bridgeId": "B1",
+      "bridgeTitle": "主线桥：中国式现代化（第2章）串联全书",
+      "label": "总分统领",
+      "explanation": "中国式现代化的五大特征与本质要求，直接对应：高质量发展（第6章）、科教人才支撑（第7章）、全过程人民民主（第8章）、物质与精神文明相协调（第10章）、人与自然和谐共生（第12章）、走和平发展道路与人类命运共同体（第16章），根本保证是党的领导与自我革命（第3/17章）。考场写任何大题都可以用中国式现代化拔高立意！",
+      "color": "#dc2626"
+    },
+    {
+      "id": "bridge-B2-ch00-ch01",
+      "source": "ch00",
+      "target": "ch01",
+      "type": "causal",
+      "bridgeId": "B2",
+      "bridgeTitle": "理论桥：“两个结合”（导论）↔ 四个自信（第1章）↔ 文化强国（第10章）",
+      "label": "理论因果",
+      "explanation": "“第二个结合”（马克思主义同中华优秀传统文化相结合）既是习思想创立的理论密码，也是文化自信最深沉的根基，更是推动传统文化“创造性转化、创新性发展”和建设中华民族现代文明的方法论。",
+      "color": "#9333ea"
+    },
+    {
+      "id": "bridge-B2-ch00-ch10",
+      "source": "ch00",
+      "target": "ch10",
+      "type": "causal",
+      "bridgeId": "B2",
+      "bridgeTitle": "理论桥：“两个结合”（导论）↔ 四个自信（第1章）↔ 文化强国（第10章）",
+      "label": "理论因果",
+      "explanation": "“第二个结合”（马克思主义同中华优秀传统文化相结合）既是习思想创立的理论密码，也是文化自信最深沉的根基，更是推动传统文化“创造性转化、创新性发展”和建设中华民族现代文明的方法论。",
+      "color": "#9333ea"
+    },
+    {
+      "id": "bridge-B3-ch04-ch08",
+      "source": "ch04",
+      "target": "ch08",
+      "type": "support",
+      "bridgeId": "B3",
+      "bridgeTitle": "立场桥：以人民为中心（第4章）↔ 民主（第8章）↔ 民生（第11章）↔ 安全（第13章）",
+      "label": "价值支撑",
+      "explanation": "贯穿全书的价值红线：政治上体现为全过程人民民主（人民当家作主），社会建设上体现为在发展中保障改善民生、推进共同富裕，国家安全上体现为“以人民安全为宗旨”。",
+      "color": "#ea580c"
+    },
+    {
+      "id": "bridge-B3-ch04-ch11",
+      "source": "ch04",
+      "target": "ch11",
+      "type": "support",
+      "bridgeId": "B3",
+      "bridgeTitle": "立场桥：以人民为中心（第4章）↔ 民主（第8章）↔ 民生（第11章）↔ 安全（第13章）",
+      "label": "价值支撑",
+      "explanation": "贯穿全书的价值红线：政治上体现为全过程人民民主（人民当家作主），社会建设上体现为在发展中保障改善民生、推进共同富裕，国家安全上体现为“以人民安全为宗旨”。",
+      "color": "#ea580c"
+    },
+    {
+      "id": "bridge-B3-ch04-ch13",
+      "source": "ch04",
+      "target": "ch13",
+      "type": "support",
+      "bridgeId": "B3",
+      "bridgeTitle": "立场桥：以人民为中心（第4章）↔ 民主（第8章）↔ 民生（第11章）↔ 安全（第13章）",
+      "label": "价值支撑",
+      "explanation": "贯穿全书的价值红线：政治上体现为全过程人民民主（人民当家作主），社会建设上体现为在发展中保障改善民生、推进共同富裕，国家安全上体现为“以人民安全为宗旨”。",
+      "color": "#ea580c"
+    },
+    {
+      "id": "bridge-B4-ch03-ch05",
+      "source": "ch03",
+      "target": "ch05",
+      "type": "causal",
+      "bridgeId": "B4",
+      "bridgeTitle": "治理桥：党的全面领导（第3章）↔ 改革开放总目标（第5章）↔ 依法治国（第9章）↔ 自我革命（第17章）",
+      "label": "治理因果",
+      "explanation": "坚持党的领导是社会主义法治之魂、国家治理体系和治理能力现代化的根本保证；而党要长期执政、引领伟大社会革命，必须通过全面从严治党和伟大自我革命跳出历史周期率。",
+      "color": "#059669"
+    },
+    {
+      "id": "bridge-B4-ch03-ch09",
+      "source": "ch03",
+      "target": "ch09",
+      "type": "causal",
+      "bridgeId": "B4",
+      "bridgeTitle": "治理桥：党的全面领导（第3章）↔ 改革开放总目标（第5章）↔ 依法治国（第9章）↔ 自我革命（第17章）",
+      "label": "治理因果",
+      "explanation": "坚持党的领导是社会主义法治之魂、国家治理体系和治理能力现代化的根本保证；而党要长期执政、引领伟大社会革命，必须通过全面从严治党和伟大自我革命跳出历史周期率。",
+      "color": "#059669"
+    },
+    {
+      "id": "bridge-B4-ch03-ch17",
+      "source": "ch03",
+      "target": "ch17",
+      "type": "causal",
+      "bridgeId": "B4",
+      "bridgeTitle": "治理桥：党的全面领导（第3章）↔ 改革开放总目标（第5章）↔ 依法治国（第9章）↔ 自我革命（第17章）",
+      "label": "治理因果",
+      "explanation": "坚持党的领导是社会主义法治之魂、国家治理体系和治理能力现代化的根本保证；而党要长期执政、引领伟大社会革命，必须通过全面从严治党和伟大自我革命跳出历史周期率。",
+      "color": "#059669"
+    },
+    {
+      "id": "bridge-B5-ch06-ch07",
+      "source": "ch06",
+      "target": "ch07",
+      "type": "support",
+      "bridgeId": "B5",
+      "bridgeTitle": "经济桥：新发展理念（第6章）↔ 科教人才（第7章）↔ 生态文明（第12章）",
+      "label": "发展支撑",
+      "explanation": "高质量发展是首要任务：创新发展靠第7章教育科技人才一体推进与科技自立自强；绿色发展靠第12章“绿水青山就是金山银山”与双碳转型；共享发展靠第4/11章共同富裕与民生保障。",
+      "color": "#2563eb"
+    },
+    {
+      "id": "bridge-B5-ch06-ch12",
+      "source": "ch06",
+      "target": "ch12",
+      "type": "support",
+      "bridgeId": "B5",
+      "bridgeTitle": "经济桥：新发展理念（第6章）↔ 科教人才（第7章）↔ 生态文明（第12章）",
+      "label": "发展支撑",
+      "explanation": "高质量发展是首要任务：创新发展靠第7章教育科技人才一体推进与科技自立自强；绿色发展靠第12章“绿水青山就是金山银山”与双碳转型；共享发展靠第4/11章共同富裕与民生保障。",
+      "color": "#2563eb"
+    },
+    {
+      "id": "bridge-B6-ch16-ch00",
+      "source": "ch16",
+      "target": "ch00",
+      "type": "cross_progress",
+      "bridgeId": "B6",
+      "bridgeTitle": "世界桥：百年未有之大变局（导论）↔ 国家安全（第13章）↔ 强军（第14章）↔ 人类命运共同体（第16章）",
+      "label": "内外递进",
+      "explanation": "统筹国内国际两个大局、统筹发展和安全：对内筑牢总体国家安全观和世界一流军队，对外高举和平发展与构建人类命运共同体旗帜（全球发展倡议、全球安全倡议、全球文明倡议 + 高质量共建一带一路）。",
+      "color": "#0891b2"
+    },
+    {
+      "id": "bridge-B6-ch16-ch13",
+      "source": "ch16",
+      "target": "ch13",
+      "type": "cross_progress",
+      "bridgeId": "B6",
+      "bridgeTitle": "世界桥：百年未有之大变局（导论）↔ 国家安全（第13章）↔ 强军（第14章）↔ 人类命运共同体（第16章）",
+      "label": "内外递进",
+      "explanation": "统筹国内国际两个大局、统筹发展和安全：对内筑牢总体国家安全观和世界一流军队，对外高举和平发展与构建人类命运共同体旗帜（全球发展倡议、全球安全倡议、全球文明倡议 + 高质量共建一带一路）。",
+      "color": "#0891b2"
+    },
+    {
+      "id": "bridge-B6-ch16-ch14",
+      "source": "ch16",
+      "target": "ch14",
+      "type": "cross_progress",
+      "bridgeId": "B6",
+      "bridgeTitle": "世界桥：百年未有之大变局（导论）↔ 国家安全（第13章）↔ 强军（第14章）↔ 人类命运共同体（第16章）",
+      "label": "内外递进",
+      "explanation": "统筹国内国际两个大局、统筹发展和安全：对内筑牢总体国家安全观和世界一流军队，对外高举和平发展与构建人类命运共同体旗帜（全球发展倡议、全球安全倡议、全球文明倡议 + 高质量共建一带一路）。",
+      "color": "#0891b2"
+    }
+  ]
+}
