@@ -1,0 +1,830 @@
+[
+  {
+    "conceptId": "c01",
+    "name": "两个结合",
+    "summary": "把马克思主义基本原理同中国具体实际相结合、同中华优秀传统文化相结合",
+    "keywords": [
+      "两个结合",
+      "第二个结合"
+    ],
+    "primaryChapterId": "ch00",
+    "primaryChunkIds": [
+      "ch00-u02-c01"
+    ],
+    "crossChapterChunkIds": [],
+    "totalMentions": 1
+  },
+  {
+    "conceptId": "c02",
+    "name": "十个明确",
+    "summary": "习近平新时代中国特色社会主义思想最为核心关键的组成部分（四梁八柱）",
+    "keywords": [
+      "十个明确"
+    ],
+    "primaryChapterId": "ch00",
+    "primaryChunkIds": [
+      "ch00-u03-c01",
+      "ch00-u03-c02",
+      "ch00-u03-c04"
+    ],
+    "crossChapterChunkIds": [],
+    "totalMentions": 3
+  },
+  {
+    "conceptId": "c03",
+    "name": "十四个坚持",
+    "summary": "新时代坚持和发展中国特色社会主义的基本方略",
+    "keywords": [
+      "十四个坚持"
+    ],
+    "primaryChapterId": "ch00",
+    "primaryChunkIds": [
+      "ch00-u03-c01",
+      "ch00-u03-c03",
+      "ch00-u03-c04"
+    ],
+    "crossChapterChunkIds": [
+      "ch01-s03-u01-c03"
+    ],
+    "totalMentions": 4
+  },
+  {
+    "conceptId": "c04",
+    "name": "十三个方面成就",
+    "summary": "新时代党和国家事业取得的历史性成就、发生的历史性变革",
+    "keywords": [
+      "十三个方面成就"
+    ],
+    "primaryChapterId": "ch00",
+    "primaryChunkIds": [
+      "ch00-u03-c01",
+      "ch00-u03-c03",
+      "ch00-u03-c04"
+    ],
+    "crossChapterChunkIds": [],
+    "totalMentions": 3
+  },
+  {
+    "conceptId": "c05",
+    "name": "六个必须坚持",
+    "summary": "习近平新时代中国特色社会主义思想的世界观和方法论（必须坚持人民至上、自信自立、守正创新、问题导向、系统观念、胸怀天下）",
+    "keywords": [
+      "六个必须坚持",
+      "必须坚持人民至上"
+    ],
+    "primaryChapterId": "ch00",
+    "primaryChunkIds": [
+      "ch00-u03-c01",
+      "ch00-u03-c03",
+      "ch00-u03-c04"
+    ],
+    "crossChapterChunkIds": [
+      "ch04-c01"
+    ],
+    "totalMentions": 4
+  },
+  {
+    "conceptId": "c06",
+    "name": "两个确立",
+    "summary": "党确立习近平同志党中央的核心、全党的核心地位，确立习近平新时代中国特色社会主义思想的指导地位",
+    "keywords": [
+      "两个确立"
+    ],
+    "primaryChapterId": "ch00",
+    "primaryChunkIds": [
+      "ch00-u05-c01",
+      "ch00-u05-c02"
+    ],
+    "crossChapterChunkIds": [
+      "ch14-s03-u01-c02",
+      "ch18-c02"
+    ],
+    "totalMentions": 4
+  },
+  {
+    "conceptId": "c07",
+    "name": "四个自信",
+    "summary": "中国特色社会主义道路自信、理论自信、制度自信、文化自信",
+    "keywords": [
+      "道路自信",
+      "四个自信"
+    ],
+    "primaryChapterId": "ch01",
+    "primaryChunkIds": [
+      "ch01-c01",
+      "ch01-s01-u03-c02",
+      "ch01-s01-u03-c03",
+      "ch01-s01-u03-c04",
+      "ch01-summary"
+    ],
+    "crossChapterChunkIds": [
+      "ch00-u03-c02",
+      "ch00-u05-c02",
+      "ch03-s01-u03-c02",
+      "ch14-s03-u01-c02",
+      "ch17-s02-u02-c01"
+    ],
+    "totalMentions": 10
+  },
+  {
+    "conceptId": "c08",
+    "name": "新时代我国社会主要矛盾",
+    "summary": "人民日益增长的美好生活需要和不平衡不充分的发展之间的矛盾",
+    "keywords": [
+      "社会主要矛盾",
+      "不平衡不充分"
+    ],
+    "primaryChapterId": "ch01",
+    "primaryChunkIds": [
+      "ch01-s02-u01-c02",
+      "ch01-s02-u02-c01",
+      "ch01-s02-u02-c02",
+      "ch01-s02-u02-c03",
+      "ch01-summary"
+    ],
+    "crossChapterChunkIds": [
+      "ch00-u01-c02",
+      "ch00-u03-c02",
+      "ch02-s01-u02-c01",
+      "ch04-s02-u01-c02",
+      "ch06-s01-u02-c03",
+      "ch10-s01-u01-c02",
+      "ch11-s01-u01-c02",
+      "ch11-s02-u03-c02"
+    ],
+    "totalMentions": 16
+  },
+  {
+    "conceptId": "c09",
+    "name": "五位一体总体布局",
+    "summary": "经济建设、政治建设、文化建设、社会建设、生态文明建设五位一体",
+    "keywords": [
+      "五位一体"
+    ],
+    "primaryChapterId": "ch01",
+    "primaryChunkIds": [
+      "ch01-s03-c01",
+      "ch01-s03-u01-c03",
+      "ch01-s03-u02-c01",
+      "ch01-s03-u02-c02",
+      "ch01-summary"
+    ],
+    "crossChapterChunkIds": [
+      "ch00-u03-c02",
+      "ch02-s02-u01-c04",
+      "ch03-s03-u03-c02",
+      "ch08-s02-u02-c03",
+      "ch10-s01-u01-c02",
+      "ch12-s01-u03-c01"
+    ],
+    "totalMentions": 11
+  },
+  {
+    "conceptId": "c10",
+    "name": "四个全面战略布局",
+    "summary": "全面建设社会主义现代化国家、全面深化改革、全面依法治国、全面从严治党",
+    "keywords": [
+      "四个全面"
+    ],
+    "primaryChapterId": "ch01",
+    "primaryChunkIds": [
+      "ch01-s03-c01",
+      "ch01-s03-u01-c03",
+      "ch01-s03-u02-c01",
+      "ch01-s03-u02-c02",
+      "ch01-summary"
+    ],
+    "crossChapterChunkIds": [
+      "ch00-u03-c02",
+      "ch02-s02-u01-c04",
+      "ch03-s03-u03-c02",
+      "ch08-s02-u02-c03",
+      "ch09-s01-u01-c02",
+      "ch10-s01-u01-c02",
+      "ch17-c01"
+    ],
+    "totalMentions": 12
+  },
+  {
+    "conceptId": "c11",
+    "name": "中国梦的本质",
+    "summary": "国家富强、民族振兴、人民幸福",
+    "keywords": [
+      "中国梦",
+      "国家富强"
+    ],
+    "primaryChapterId": "ch02",
+    "primaryChunkIds": [
+      "ch02-s01-c01",
+      "ch02-s01-u01-c01",
+      "ch02-s01-u01-c02",
+      "ch02-s01-u03-c02",
+      "ch02-s02-u01-c01",
+      "ch02-s03-u03-c03"
+    ],
+    "crossChapterChunkIds": [
+      "ch00-u06-c02",
+      "ch01-s01-u01-c01",
+      "ch01-s02-u01-c01",
+      "ch01-s03-u01-c03",
+      "ch03-s02-u01-c01",
+      "ch04-s02-u01-c01",
+      "ch07-s02-c01",
+      "ch10-s02-u01-c01"
+    ],
+    "totalMentions": 21
+  },
+  {
+    "conceptId": "c12",
+    "name": "两步走战略安排",
+    "summary": "2020-2035基本实现社会主义现代化；2035-本世纪中叶建成社会主义现代化强国",
+    "keywords": [
+      "两步走",
+      "2035"
+    ],
+    "primaryChapterId": "ch02",
+    "primaryChunkIds": [
+      "ch02-s01-c01",
+      "ch02-s01-u03-c01"
+    ],
+    "crossChapterChunkIds": [
+      "ch00-u03-c02",
+      "ch07-s01-u01-c02",
+      "ch07-s04-u02-c03",
+      "ch09-s03-u01-c01",
+      "ch14-s02-u03-c01",
+      "ch14-s02-u03-c02"
+    ],
+    "totalMentions": 8
+  },
+  {
+    "conceptId": "c13",
+    "name": "中国式现代化五大特征",
+    "summary": "人口规模巨大、全体人民共同富裕、物质文明和精神文明相协调、人与自然和谐共生、走和平发展道路",
+    "keywords": [
+      "人口规模巨大",
+      "中国式现代化的中国特色"
+    ],
+    "primaryChapterId": "ch02",
+    "primaryChunkIds": [
+      "ch02-s02-u01-c04",
+      "ch02-s02-u02-c01",
+      "ch02-s03-u02-c02",
+      "ch02-summary"
+    ],
+    "crossChapterChunkIds": [],
+    "totalMentions": 4
+  },
+  {
+    "conceptId": "c14",
+    "name": "中国式现代化的本质要求",
+    "summary": "坚持中国共产党领导，坚持中国特色社会主义，实现高质量发展，发展全过程人民民主，丰富人民精神世界，实现全体人民共同富裕，促进人与自然和谐共生，推动构建人类命运共同体，创造人类文明新形态",
+    "keywords": [
+      "中国式现代化的本质要求"
+    ],
+    "primaryChapterId": "ch02",
+    "primaryChunkIds": [
+      "ch02-s02-u03-c01"
+    ],
+    "crossChapterChunkIds": [
+      "ch12-s01-u03-c01"
+    ],
+    "totalMentions": 2
+  },
+  {
+    "conceptId": "c15",
+    "name": "推进中国式现代化的五大重大原则",
+    "summary": "坚持和加强党的全面领导、坚持中国特色社会主义道路、坚持以人民为中心的发展思想、坚持深化改革开放、坚持发扬斗争精神",
+    "keywords": [
+      "重大原则",
+      "坚持发扬斗争精神"
+    ],
+    "primaryChapterId": "ch02",
+    "primaryChunkIds": [
+      "ch02-s02-u01-c04",
+      "ch02-s03-c01",
+      "ch02-s03-u01-c01",
+      "ch02-s03-u01-c02",
+      "ch02-s03-u02-c02",
+      "ch02-summary"
+    ],
+    "crossChapterChunkIds": [
+      "ch01-s03-u03-c02",
+      "ch03-s01-u01-c02",
+      "ch12-s01-u02-c01",
+      "ch13-s02-u01-c01",
+      "ch13-s02-u02-c01",
+      "ch15-s01-u02-c01",
+      "ch15-summary"
+    ],
+    "totalMentions": 13
+  },
+  {
+    "conceptId": "c16",
+    "name": "中国共产党领导的最本质特征与最大优势",
+    "summary": "中国共产党领导是中国特色社会主义最本质的特征，是中国特色社会主义制度的最大优势",
+    "keywords": [
+      "最本质的特征",
+      "最大优势"
+    ],
+    "primaryChapterId": "ch03",
+    "primaryChunkIds": [
+      "ch03-c01",
+      "ch03-s01-c01",
+      "ch03-s01-u02-c01",
+      "ch03-s01-u03-c01",
+      "ch03-summary"
+    ],
+    "crossChapterChunkIds": [
+      "ch00-u03-c02",
+      "ch01-s01-u03-c04",
+      "ch06-s03-u03-c02",
+      "ch08-s01-c01",
+      "ch09-s01-u02-c02",
+      "ch15-s01-u02-c02",
+      "ch17-s01-u02-c01"
+    ],
+    "totalMentions": 12
+  },
+  {
+    "conceptId": "c17",
+    "name": "两个维护",
+    "summary": "坚决维护习近平总书记党中央的核心、全党的核心地位，坚决维护党中央权威和集中统一领导",
+    "keywords": [
+      "两个维护"
+    ],
+    "primaryChapterId": "ch03",
+    "primaryChunkIds": [
+      "ch03-s01-u03-c02"
+    ],
+    "crossChapterChunkIds": [
+      "ch00-u03-c02",
+      "ch00-u05-c02",
+      "ch14-s03-u01-c02",
+      "ch17-s02-u02-c01"
+    ],
+    "totalMentions": 5
+  },
+  {
+    "conceptId": "c18",
+    "name": "以人民为中心的发展思想",
+    "summary": "坚持人民至上、江山就是人民人民就是江山、扎实推进共同富裕",
+    "keywords": [
+      "以人民为中心",
+      "江山就是人民",
+      "共同富裕"
+    ],
+    "primaryChapterId": "ch04",
+    "primaryChunkIds": [
+      "ch04-c01",
+      "ch04-s01-c01",
+      "ch04-s01-u01-c01",
+      "ch04-s01-u02-c02",
+      "ch04-s01-u03-c01",
+      "ch04-s02-u01-c02",
+      "ch04-s03-c01",
+      "ch04-s03-u02-c01"
+    ],
+    "crossChapterChunkIds": [
+      "ch00-u03-c02",
+      "ch00-u03-c03",
+      "ch00-u06-c02",
+      "ch01-s01-u02-c02",
+      "ch01-s01-u03-c02",
+      "ch01-s02-u01-c01",
+      "ch02-s01-u01-c02",
+      "ch02-s01-u03-c01"
+    ],
+    "totalMentions": 51
+  },
+  {
+    "conceptId": "c19",
+    "name": "全面深化改革开放的总目标",
+    "summary": "完善和发展中国特色社会主义制度、推进国家治理体系和治理能力现代化",
+    "keywords": [
+      "总目标",
+      "治理体系和治理能力现代化"
+    ],
+    "primaryChapterId": "ch05",
+    "primaryChunkIds": [
+      "ch05-c01",
+      "ch05-s01-u01-c02",
+      "ch05-s01-u02-c03",
+      "ch05-s02-c01",
+      "ch05-s02-u01-c01",
+      "ch05-s02-u01-c02",
+      "ch05-s02-u02-c01",
+      "ch05-s02-u02-c02"
+    ],
+    "crossChapterChunkIds": [
+      "ch00-u03-c02",
+      "ch00-u03-c04",
+      "ch01-s02-u03-c02",
+      "ch02-s01-u03-c01",
+      "ch02-s01-u03-c02",
+      "ch03-s03-u01-c02",
+      "ch06-s02-u01-c02",
+      "ch06-s02-u04-c02"
+    ],
+    "totalMentions": 39
+  },
+  {
+    "conceptId": "c20",
+    "name": "新发展理念",
+    "summary": "创新、协调、绿色、开放、共享的新发展理念",
+    "keywords": [
+      "新发展理念"
+    ],
+    "primaryChapterId": "ch06",
+    "primaryChunkIds": [
+      "ch06-c01",
+      "ch06-s01-c01",
+      "ch06-s01-u02-c01",
+      "ch06-s01-u02-c02",
+      "ch06-s01-u02-c03",
+      "ch06-s01-u03-c01",
+      "ch06-s01-u03-c02",
+      "ch06-s01-u03-c03"
+    ],
+    "crossChapterChunkIds": [
+      "ch00-u03-c02",
+      "ch00-u03-c03",
+      "ch01-s02-u03-c02",
+      "ch05-s01-u03-c03",
+      "ch05-s03-u02-c02",
+      "ch05-s03-u02-c03",
+      "ch12-s01-u03-c01",
+      "ch12-s02-u01-c01"
+    ],
+    "totalMentions": 20
+  },
+  {
+    "conceptId": "c21",
+    "name": "社会主义基本经济制度",
+    "summary": "公有制为主体、多种所有制经济共同发展，按劳分配为主体、多种分配方式并存，社会主义市场经济体制",
+    "keywords": [
+      "基本经济制度",
+      "两个毫不动摇"
+    ],
+    "primaryChapterId": "ch06",
+    "primaryChunkIds": [
+      "ch06-c01",
+      "ch06-s02-c01",
+      "ch06-s02-u01-c01",
+      "ch06-s02-u01-c02",
+      "ch06-s02-u02-c03",
+      "ch06-summary"
+    ],
+    "crossChapterChunkIds": [
+      "ch00-u03-c02",
+      "ch01-s01-u02-c02",
+      "ch02-s03-u02-c02",
+      "ch04-s03-u03-c03",
+      "ch05-s01-u02-c03",
+      "ch08-s04-u03-c02",
+      "ch13-s02-u03-c01"
+    ],
+    "totalMentions": 13
+  },
+  {
+    "conceptId": "c22",
+    "name": "新发展格局",
+    "summary": "以国内大循环为主体、国内国际双循环相互促进的新发展格局",
+    "keywords": [
+      "新发展格局",
+      "双循环"
+    ],
+    "primaryChapterId": "ch06",
+    "primaryChunkIds": [
+      "ch06-c01",
+      "ch06-s01-u02-c03",
+      "ch06-s01-u03-c02",
+      "ch06-s02-u04-c02",
+      "ch06-s03-c01",
+      "ch06-s03-u01-c01",
+      "ch06-s03-u01-c02",
+      "ch06-s03-u01-c03"
+    ],
+    "crossChapterChunkIds": [
+      "ch00-u03-c02",
+      "ch01-s02-u03-c02",
+      "ch02-s01-u03-c01",
+      "ch05-s01-u03-c03",
+      "ch05-s03-u02-c02",
+      "ch05-s03-u02-c03",
+      "ch07-s03-u01-c02",
+      "ch13-s02-u01-c02"
+    ],
+    "totalMentions": 23
+  },
+  {
+    "conceptId": "c23",
+    "name": "教育、科技、人才战略",
+    "summary": "教育、科技、人才是全面建设社会主义现代化国家的基础性、战略性支撑（科教兴国、人才强国、创新驱动发展）",
+    "keywords": [
+      "基础性、战略性支撑",
+      "科教兴国"
+    ],
+    "primaryChapterId": "ch07",
+    "primaryChunkIds": [
+      "ch07-c01",
+      "ch07-s01-c01",
+      "ch07-s01-u01-c02",
+      "ch07-s01-u01-c04",
+      "ch07-s01-u02-c01",
+      "ch07-s04-u02-c01",
+      "ch07-summary"
+    ],
+    "crossChapterChunkIds": [
+      "ch02-s02-u01-c04"
+    ],
+    "totalMentions": 8
+  },
+  {
+    "conceptId": "c24",
+    "name": "全过程人民民主",
+    "summary": "全链条、全方位、全覆盖的民主，是最广泛、最真实、最管用的社会主义民主",
+    "keywords": [
+      "全过程人民民主"
+    ],
+    "primaryChapterId": "ch08",
+    "primaryChunkIds": [
+      "ch08-c01",
+      "ch08-s01-u01-c01",
+      "ch08-s01-u02-c03",
+      "ch08-s02-c01",
+      "ch08-s02-u01-c01",
+      "ch08-s02-u01-c02",
+      "ch08-s02-u01-c03",
+      "ch08-s02-u02-c01"
+    ],
+    "crossChapterChunkIds": [
+      "ch00-u03-c02",
+      "ch00-u06-c02",
+      "ch01-s02-u03-c02",
+      "ch02-s01-u03-c01",
+      "ch02-s02-u03-c01",
+      "ch04-s03-u02-c01",
+      "ch05-s01-u02-c03",
+      "ch05-s03-u02-c02"
+    ],
+    "totalMentions": 27
+  },
+  {
+    "conceptId": "c25",
+    "name": "全面依法治国与习近平法治思想",
+    "summary": "坚持党对全面依法治国的领导、坚持以人民为中心、坚持中国特色社会主义法治道路等十一个坚持",
+    "keywords": [
+      "习近平法治思想",
+      "全面依法治国"
+    ],
+    "primaryChapterId": "ch09",
+    "primaryChunkIds": [
+      "ch09-c01",
+      "ch09-s01-c01",
+      "ch09-s01-u01-c01",
+      "ch09-s01-u01-c02",
+      "ch09-s01-u02-c01",
+      "ch09-s01-u02-c03",
+      "ch09-s01-u03-c01",
+      "ch09-s02-c01"
+    ],
+    "crossChapterChunkIds": [
+      "ch00-u03-c02",
+      "ch00-u03-c03",
+      "ch00-u06-c02",
+      "ch01-s02-u03-c02",
+      "ch01-s03-u02-c02",
+      "ch03-s03-u03-c02",
+      "ch04-s03-u02-c01",
+      "ch05-s02-u02-c03"
+    ],
+    "totalMentions": 27
+  },
+  {
+    "conceptId": "c26",
+    "name": "社会主义核心价值观与文化强国",
+    "summary": "富强民主文明和谐、自由平等公正法治、爱国敬业诚信友善；建设中华民族现代文明",
+    "keywords": [
+      "社会主义核心价值观",
+      "文化强国"
+    ],
+    "primaryChapterId": "ch10",
+    "primaryChunkIds": [
+      "ch10-c01",
+      "ch10-s01-u01-c02",
+      "ch10-s01-u02-c01",
+      "ch10-s01-u03-c01",
+      "ch10-s02-c01",
+      "ch10-s03-c01",
+      "ch10-s03-u01-c01",
+      "ch10-s03-u01-c02"
+    ],
+    "crossChapterChunkIds": [
+      "ch00-u06-c02",
+      "ch01-s02-u03-c02",
+      "ch02-s01-u03-c01",
+      "ch05-s02-u01-c02",
+      "ch05-s03-u02-c02",
+      "ch07-s02-u02-c01",
+      "ch07-s02-u02-c02",
+      "ch07-s04-u01-c02"
+    ],
+    "totalMentions": 21
+  },
+  {
+    "conceptId": "c27",
+    "name": "保障和改善民生与社会治理",
+    "summary": "在发展中保障和改善民生，完善分配制度、就业优先、社会保障、健康中国，共建共治共享社会治理",
+    "keywords": [
+      "保障和改善民生",
+      "共建共治共享"
+    ],
+    "primaryChapterId": "ch11",
+    "primaryChunkIds": [
+      "ch11-c01",
+      "ch11-s01-u03-c01",
+      "ch11-s01-u03-c02",
+      "ch11-s01-u03-c03",
+      "ch11-s02-c01",
+      "ch11-s02-u03-c01",
+      "ch11-s03-c01",
+      "ch11-s03-u01-c01"
+    ],
+    "crossChapterChunkIds": [
+      "ch00-u03-c03",
+      "ch00-u06-c02",
+      "ch04-s03-u02-c03",
+      "ch04-s03-u03-c02",
+      "ch05-s01-u02-c03",
+      "ch05-s02-u01-c02",
+      "ch05-s02-u02-c03",
+      "ch13-s01-u03-c02"
+    ],
+    "totalMentions": 20
+  },
+  {
+    "conceptId": "c28",
+    "name": "生态文明建设与“两山”理念",
+    "summary": "绿水青山就是金山银山；碳达峰碳中和；人与自然生命共同体",
+    "keywords": [
+      "绿水青山就是金山银山",
+      "碳达峰"
+    ],
+    "primaryChapterId": "ch12",
+    "primaryChunkIds": [
+      "ch12-c01",
+      "ch12-s01-c01",
+      "ch12-s01-u02-c01",
+      "ch12-s01-u03-c01",
+      "ch12-s01-u03-c02",
+      "ch12-s02-u01-c02",
+      "ch12-s03-u03-c01",
+      "ch12-summary"
+    ],
+    "crossChapterChunkIds": [
+      "ch02-s02-u02-c03"
+    ],
+    "totalMentions": 9
+  },
+  {
+    "conceptId": "c29",
+    "name": "总体国家安全观",
+    "summary": "以人民安全为宗旨、以政治安全为根本、以经济安全为基础、以军事科技文化社会安全为保障、以促进国际安全为依托",
+    "keywords": [
+      "总体国家安全观"
+    ],
+    "primaryChapterId": "ch13",
+    "primaryChunkIds": [
+      "ch13-c01",
+      "ch13-s01-c01",
+      "ch13-s01-u02-c01",
+      "ch13-s01-u02-c02",
+      "ch13-s01-u02-c03",
+      "ch13-s01-u03-c01",
+      "ch13-s02-c01",
+      "ch13-summary"
+    ],
+    "crossChapterChunkIds": [
+      "ch00-u03-c03"
+    ],
+    "totalMentions": 9
+  },
+  {
+    "conceptId": "c30",
+    "name": "党在新时代的强军目标",
+    "summary": "建设一支听党指挥、能打胜仗、作风优良的人民军队，把人民军队建设成为世界一流军队",
+    "keywords": [
+      "强军目标",
+      "听党指挥"
+    ],
+    "primaryChapterId": "ch14",
+    "primaryChunkIds": [
+      "ch14-c01",
+      "ch14-s01-u02-c01",
+      "ch14-s02-c01",
+      "ch14-s02-u01-c02",
+      "ch14-s02-u02-c01",
+      "ch14-s02-u02-c02",
+      "ch14-s02-u02-c03",
+      "ch14-s03-u02-c04"
+    ],
+    "crossChapterChunkIds": [
+      "ch00-u03-c02"
+    ],
+    "totalMentions": 10
+  },
+  {
+    "conceptId": "c31",
+    "name": "“一国两制”与祖国完全统一",
+    "summary": "全面准确贯彻“一国两制”方针，落实“爱国者治港”“爱国者治澳”，新时代党解决台湾问题的总体方略",
+    "keywords": [
+      "一国两制",
+      "爱国者治港",
+      "台湾问题"
+    ],
+    "primaryChapterId": "ch15",
+    "primaryChunkIds": [
+      "ch15-c01",
+      "ch15-s01-c01",
+      "ch15-s01-u01-c01",
+      "ch15-s01-u01-c02",
+      "ch15-s01-u02-c01",
+      "ch15-s01-u02-c02",
+      "ch15-s01-u02-c03",
+      "ch15-s01-u02-c04"
+    ],
+    "crossChapterChunkIds": [
+      "ch00-u03-c03",
+      "ch00-u03-c04",
+      "ch00-u06-c02",
+      "ch01-s03-u01-c03",
+      "ch05-s02-u02-c03"
+    ],
+    "totalMentions": 31
+  },
+  {
+    "conceptId": "c32",
+    "name": "中国特色大国外交与人类命运共同体",
+    "summary": "推动构建人类命运共同体、全人类共同价值、高质量共建“一带一路”、全球发展/安全/文明倡议",
+    "keywords": [
+      "人类命运共同体",
+      "一带一路",
+      "全人类共同价值"
+    ],
+    "primaryChapterId": "ch16",
+    "primaryChunkIds": [
+      "ch16-c01",
+      "ch16-s01-u02-c02",
+      "ch16-s01-u03-c01",
+      "ch16-s01-u03-c02",
+      "ch16-s02-u02-c04",
+      "ch16-s03-c01",
+      "ch16-s03-u01-c01",
+      "ch16-s03-u01-c02"
+    ],
+    "crossChapterChunkIds": [
+      "ch00-u03-c02",
+      "ch00-u03-c03",
+      "ch00-u06-c02",
+      "ch01-s02-u03-c02",
+      "ch02-s02-u03-c01",
+      "ch05-s01-u02-c03",
+      "ch05-s02-u02-c03",
+      "ch05-s03-u03-c01"
+    ],
+    "totalMentions": 32
+  },
+  {
+    "conceptId": "c33",
+    "name": "全面从严治党与自我革命",
+    "summary": "党的自我革命是跳出治乱兴衰历史周期率的第二个答案；以党的政治建设为统领；反腐败必须永远吹冲锋号",
+    "keywords": [
+      "自我革命",
+      "历史周期率",
+      "全面从严治党"
+    ],
+    "primaryChapterId": "ch17",
+    "primaryChunkIds": [
+      "ch17-c01",
+      "ch17-s01-c01",
+      "ch17-s01-u01-c02",
+      "ch17-s01-u02-c01",
+      "ch17-s01-u02-c02",
+      "ch17-s01-u03-c01",
+      "ch17-s01-u03-c02",
+      "ch17-s01-u03-c03"
+    ],
+    "crossChapterChunkIds": [
+      "ch00-u01-c04",
+      "ch00-u03-c02",
+      "ch00-u03-c03",
+      "ch00-u06-c02",
+      "ch01-s02-u03-c02",
+      "ch01-s03-u01-c03",
+      "ch01-s03-u02-c02",
+      "ch03-s01-u03-c03"
+    ],
+    "totalMentions": 33
+  }
+]

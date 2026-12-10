@@ -1,0 +1,19 @@
+{
+  "name": "xigai-review-lab",
+  "version": "1.0.0",
+  "description": "习概 3 天期末冲刺复习实验室与备考总控（Node.js 18 零依赖离线运行版，内置 23.7 万字教材知识库 + 151 必考选择题 + 18 道 S/A/B 级大题主动回忆实验室）",
+  "type": "module",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "keywords": [
+    "xigai",
+    "exam-prep",
+    "active-recall",
+    "nodejs"
+  ],
+  "license": "MIT"
+}

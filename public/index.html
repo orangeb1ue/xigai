@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>习概 3 天冲刺复习实验室 & 备考总控</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-badge">习概</div>
+        <div>
+          <div class="brand-title">习概 3 天冲刺复习实验室</div>
+          <div class="brand-sub">备考总控 · 23.7万字教材库 · 151必考选择 · 18大题主动回忆</div>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" id="mainNav">
+        <button class="nav-btn active" data-view="dashboard">备考总控</button>
+        <button class="nav-btn" data-view="mcq">151题刷题</button>
+        <button class="nav-btn" data-view="essays">大题主动回忆</button>
+        <button class="nav-btn" data-view="concepts">33核心提法</button>
+        <button class="nav-btn" data-view="reader">教材全文检索</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- VIEW 1: DASHBOARD (备考总控) -->
+    <section id="view-dashboard" class="view active">
+      <div class="hero-grid">
+        <div class="card hero-card">
+          <div class="hero-top">
+            <div>
+              <span class="pill pill-red">3 天倒计时冲刺总控</span>
+              <h1 class="hero-title">综合备考就绪度：<span id="dashReadiness">0%</span></h1>
+              <p class="muted" id="dashNextAction">正在加载学习进度...</p>
+            </div>
+            <button class="btn btn-primary" id="btnSmartGo">立即执行下一步 →</button>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="dashReadinessBar" style="width:0%"></div>
+          </div>
+          <div class="kpi-row">
+            <div class="kpi">
+              <div class="kpi-label">选择题进度（第 <span id="kpiRound">1</span> 轮）</div>
+              <div class="kpi-val"><span id="kpiMcqDone">0</span> / 151</div>
+              <div class="kpi-sub">正确率 <strong id="kpiMcqAcc">--</strong> · 错题 <strong id="kpiWrong" class="text-red">0</strong></div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">S级必背大题（8题）</div>
+              <div class="kpi-val"><span id="kpiSMastered">0</span> / 8</div>
+              <div class="kpi-sub">A/B级已掌握 <strong id="kpiABMastered">0</strong> / 10</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">3天冲刺清单</div>
+              <div class="kpi-val"><span id="kpiTasksDone">0</span> / 9</div>
+              <div class="kpi-sub">自动持久化至本地 JSON</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <!-- 3-Day Sprint Checklist -->
+        <div class="card">
+          <div class="card-head">
+            <h2>📅 3 天可执行冲刺路线图</h2>
+            <span class="muted text-xs">勾选后自动保存</span>
+          </div>
+          <div id="sprintChecklist" class="checklist"></div>
+        </div>
+
+        <!-- Chapter Heatmap (151 MCQs + Last Year Past Exam Rotation) -->
+        <div class="card">
+          <div class="card-head">
+            <h2>🔥 全书章节考点热力与轮换避重图</h2>
+            <span class="muted text-xs">点击章节直达刷题/阅读</span>
+          </div>
+          <div class="legend-row">
+            <span><i class="dot dot-hot"></i>今年大题S级热门（去年轮空）</span>
+            <span><i class="dot dot-past"></i>去年大题已考（换点轮考）</span>
+          </div>
+          <div id="chapterHeatmap" class="heatmap-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: 151 MCQ LAB -->
+    <section id="view-mcq" class="view">
+      <div class="card toolbar-card">
+        <div class="mode-group" id="mcqModes">
+          <button class="chip active" data-mode="seq">顺序刷题</button>
+          <button class="chip" data-mode="shuffle">乱序模拟</button>
+          <button class="chip" data-mode="wrong">错题攻坚</button>
+          <button class="chip" data-mode="star">我的收藏</button>
+          <button class="chip" data-mode="memorize">背题速刷</button>
+        </div>
+        <div class="toolbar-right">
+          <select id="mcqChapterFilter" class="select"></select>
+          <label class="toggle-label"><input type="checkbox" id="mcqAutoNext" checked /> 答对自动下一题</label>
+          <button class="btn btn-ghost" id="btnMcqSheet">答题卡</button>
+          <button class="btn btn-soft" id="btnMcqNewRound">开启新一轮</button>
+        </div>
+      </div>
+
+      <div id="mcqEmpty" class="card empty-box hidden">
+        <div class="empty-emoji">🎉</div>
+        <h3 id="mcqEmptyTitle">当前列表为空</h3>
+        <p class="muted" id="mcqEmptyDesc"></p>
+        <button class="btn btn-primary" id="btnMcqBackSeq">返回顺序刷题</button>
+      </div>
+
+      <div id="mcqCard" class="card question-card">
+        <div class="q-meta">
+          <div class="q-badges">
+            <span class="pill pill-red" id="mcqPos">第 1 / 151 题</span>
+            <span class="pill pill-gray" id="mcqOrigId">原题 #1</span>
+            <span class="pill pill-blue" id="mcqChapterBadge">导论</span>
+          </div>
+          <div class="q-actions">
+            <button class="btn btn-xs btn-green hidden" id="btnMcqRmWrong">✓ 移出错题本</button>
+            <button class="btn btn-xs btn-ghost" id="btnMcqStar">☆ 收藏</button>
+          </div>
+        </div>
+
+        <h2 id="mcqStem" class="q-stem"></h2>
+        <div id="mcqOptions" class="options-list"></div>
+
+        <div id="mcqFeedback" class="feedback-box hidden">
+          <div class="feedback-head">
+            <strong id="mcqFeedbackTitle"></strong>
+            <button class="btn btn-xs btn-ghost" id="btnJumpTextbook">查看教材原文 →</button>
+          </div>
+          <p id="mcqFeedbackExcerpt" class="feedback-excerpt"></p>
+        </div>
+
+        <div class="q-footer">
+          <button class="btn btn-ghost" id="btnMcqPrev">← 上一题</button>
+          <span class="muted text-xs hide-sm">快捷键：A/B/C/D 或 1-4 作答 · ←/→ 切题 · Space 收藏</span>
+          <button class="btn btn-dark" id="btnMcqNext">下一题 →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: ESSAY ACTIVE RECALL LAB -->
+    <section id="view-essays" class="view">
+      <div class="card toolbar-card">
+        <div class="mode-group" id="essayTierTabs">
+          <button class="chip active" data-tier="ALL">全部预测（18题）</button>
+          <button class="chip" data-tier="S">🔥 S级必背（8题）</button>
+          <button class="chip" data-tier="A">⚡ A级重点（6题）</button>
+          <button class="chip" data-tier="B">🛡️ B级速记（4题）</button>
+          <button class="chip" data-tier="PAST">📜 去年原题复盘（6题）</button>
+        </div>
+        <div class="toolbar-right">
+          <label class="toggle-label"><input type="checkbox" id="chkClozeMode" checked /> 🧠 主动回忆挖空遮罩（点击黑块核对）</label>
+          <button class="btn btn-soft" id="btnShowTemplate">考场万能答题模板</button>
+        </div>
+      </div>
+
+      <div id="essayTemplateBox" class="card template-card hidden">
+        <div class="card-head">
+          <h3>✍️ 考场大题高分万能公式</h3>
+          <button class="btn btn-xs btn-ghost" id="btnHideTemplate">收起</button>
+        </div>
+        <div class="template-grid">
+          <div class="tpl-item">
+            <strong>1. 简答题（按点给分）</strong>
+            <p>1句总定性 + 分点 1/2/3/4（每点开头直接写核心关键词，绝不写一大段不分点）。</p>
+          </div>
+          <div class="tpl-item">
+            <strong>2. 论述题（三段式）</strong>
+            <p>① 是什么/战略定位 → ② 教材核心理论 3–4 点展开 → ③ 结合我国实际行动（双碳/脱贫/科技自立自强/一带一路）+ 青年担当。</p>
+          </div>
+          <div class="tpl-item">
+            <strong>3. 材料题（抄材料+升华）</strong>
+            <p>每问分 3–4 点：<code>【教材核心词】+ 概括材料原句</code>；问“怎么办/根本保证”必写「坚持党的全面领导」与「坚持以人民为中心」。</p>
+          </div>
+        </div>
+      </div>
+
+      <div id="essayList" class="essay-list"></div>
+    </section>
+
+    <!-- VIEW 4: 33 CORE CONCEPTS MATRIX -->
+    <section id="view-concepts" class="view">
+      <div class="card toolbar-card">
+        <div>
+          <h2 style="margin:0;font-size:16px;">🧩 33 个高频核心数字提法速记矩阵</h2>
+          <p class="muted text-xs" style="margin:2px 0 0;">专治“两个结合/十个明确/十四个坚持/六个必须坚持/五个中国特色/四个自信”等易混提法</p>
+        </div>
+        <input type="text" id="conceptSearch" class="input" placeholder="筛选提法，如：两个、六个、现代化..." />
+      </div>
+      <div id="conceptGrid" class="concept-grid"></div>
+    </section>
+
+    <!-- VIEW 5: TEXTBOOK READER & FULL-TEXT SEARCH -->
+    <section id="view-reader" class="view">
+      <div class="card search-bar-card">
+        <input type="text" id="globalSearchInput" class="input search-input" placeholder="全书 23.7 万字毫秒检索：输入任意关键词（如 两个结合 / 自我革命 / 共同富裕 / 总体国家安全观）..." />
+        <button class="btn btn-primary" id="btnGlobalSearch">全书检索</button>
+        <button class="btn btn-ghost hidden" id="btnClearSearch">返回章节阅读</button>
+      </div>
+
+      <div id="searchResultsView" class="hidden"></div>
+
+      <div id="readerShell" class="reader-layout">
+        <aside class="card reader-sidebar">
+          <div class="sidebar-title">全书目录（20单元）</div>
+          <div id="readerToc" class="toc-list"></div>
+        </aside>
+        <article class="card reader-content" id="readerBody">
+          <p class="muted">正在加载教材原文...</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <!-- Answer Sheet Modal -->
+  <div id="sheetModal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3>答题卡（点击题号跳转）</h3>
+        <button class="btn btn-xs btn-ghost" id="btnCloseSheet">✕</button>
+      </div>
+      <div id="sheetGrid" class="sheet-grid"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

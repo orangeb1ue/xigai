@@ -1,0 +1,70 @@
+{
+  "project": "习概复习实验室 - 教材知识库",
+  "sourceBook": {
+    "title": "习近平新时代中国特色社会主义思想概论",
+    "edition": "2023年8月第1版（中宣部会同教育部组织编写）",
+    "sourceFile": "教材电子版.docx",
+    "originalParagraphCount": 9221
+  },
+  "generatedAt": "2026-12-10T02:52:27.122405+00:00",
+  "idConventions": {
+    "unit": "ch00(导论), ch01..ch17(第一章..第十七章), ch18(结语), ch19(后记)",
+    "section": "<unitId>-s<01..04> (e.g., ch02-s02)",
+    "subsection": "<sectionId>-u<01..05> or ch00-u<01..06>",
+    "chunk": "<subsectionId|sectionId|unitId>-c<01..NN> or <unitId>-summary",
+    "learningPoint": "kp-<unitId>-<01..NN>",
+    "reviewQuestion": "rq-<unitId>-<01..NN>",
+    "coreConcept": "c<01..33>"
+  },
+  "stats": {
+    "totalUnits": 20,
+    "regularChapters": 17,
+    "totalSections": 56,
+    "totalSubsections": 180,
+    "totalChunks": 580,
+    "totalCharacters": 237412,
+    "totalLearningPoints": 62,
+    "totalReviewQuestions": 68,
+    "totalCoreConcepts": 33,
+    "removedRunningHeaders": 351,
+    "extractedFootnotes": 161
+  },
+  "files": [
+    {
+      "name": "manifest.json",
+      "role": "全局元信息、统计指标与ID规范"
+    },
+    {
+      "name": "syllabus_toc.json",
+      "role": "轻量级目录树（含学习要点、本章小结、课后思考，适合前端首屏与备考总控进度树）"
+    },
+    {
+      "name": "knowledge_base.json",
+      "role": "完整清洗后的分层教材正文与脚注"
+    },
+    {
+      "name": "search_chunks.json",
+      "role": "350-650字粒度的检索切片（适配 Node.js MiniSearch/FlexSearch/RAG 与真题反链）"
+    },
+    {
+      "name": "core_concepts_index.json",
+      "role": "33个高频核心概念/数字提法与教材切片双向索引"
+    },
+    {
+      "name": "review_questions_bank.json",
+      "role": "教材学习要点+课后思考题库+往年真题接入Schema"
+    },
+    {
+      "name": "master_controller_blueprint.md",
+      "role": "Node.js 习概复习实验室与备考总控架构设计方案"
+    },
+    {
+      "name": "习概教材_清洗完整版.md",
+      "role": "整本教材清洗后的单文件 Markdown 阅读版"
+    },
+    {
+      "name": "xigai_kb_bundle.zip",
+      "role": "完整打包归档（含全部 JSON、单章 Markdown 与设计文档）"
+    }
+  ]
+}
