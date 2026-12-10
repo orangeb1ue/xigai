@@ -14,7 +14,7 @@
     "chunk": "<subsectionId|sectionId|unitId>-c<01..NN> or <unitId>-summary",
     "learningPoint": "kp-<unitId>-<01..NN>",
     "reviewQuestion": "rq-<unitId>-<01..NN>",
-    "coreConcept": "c<01..52>"
+    "coreConcept": "c<01..53>"
   },
   "stats": {
     "totalUnits": 20,
@@ -25,7 +25,7 @@
     "totalCharacters": 237412,
     "totalLearningPoints": 62,
     "totalReviewQuestions": 68,
-    "totalCoreConcepts": 52,
+    "totalCoreConcepts": 53,
     "removedRunningHeaders": 351,
     "extractedFootnotes": 161
   },
@@ -48,7 +48,7 @@
     },
     {
       "name": "core_concepts_index.json",
-      "role": "52个高频核心概念/数字提法与教材切片双向索引"
+      "role": "53个高频核心概念/数字提法与教材切片双向索引"
     },
     {
       "name": "review_questions_bank.json",

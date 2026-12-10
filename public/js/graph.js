@@ -1679,8 +1679,8 @@ function renderAtomInspector(atomId) {
           </ul>
         </div>
         ${q.essayExpansion ? `
-          <details class="evidence-details expansion-details" style="margin-top:10px;">
-            <summary>论述题展开句（按需展开）</summary>
+          <details class="evidence-details expansion-details" open style="margin-top:10px;">
+            <summary>论述题高分展开句 · 理解扩写参考</summary>
             <div class="expansion-body">${escHtml(q.essayExpansion)}</div>
           </details>
         ` : ''}

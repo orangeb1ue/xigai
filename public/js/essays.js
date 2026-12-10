@@ -307,6 +307,13 @@ function buildEssayCard(q) {
       `}
     </div>
 
+    ${q.essayExpansion ? `
+      <details class="evidence-details expansion-details"${isMasked ? '' : ' open'}>
+        <summary>论述题高分展开句 · 理解扩写参考（可收起）</summary>
+        <div class="expansion-body">${escHtml(q.essayExpansion)}</div>
+      </details>
+    ` : ''}
+
     ${q.layer === 'composite' && q.assemblyFormula ? `
       <div class="formula-box">
         <div class="formula-head">
@@ -361,13 +368,6 @@ function buildEssayCard(q) {
           </div>
         ` : ''}
       </div>
-    ` : ''}
-
-    ${q.essayExpansion ? `
-      <details class="evidence-details expansion-details">
-        <summary>论述题高分展开句（默认收起 · 考场扩写参考）</summary>
-        <div class="expansion-body">${escHtml(q.essayExpansion)}</div>
-      </details>
     ` : ''}
 
     ${q.textbookEvidence?.length ? `
