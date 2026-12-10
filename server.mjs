@@ -21,6 +21,9 @@ const mcqBank = readJson('mcq_bank_151.json');
 const pastExam = readJson('past_exam_2024_fall.json');
 const macroArchitecture = readJson('macro_architecture.json');
 const textbookReviewBank = readJson('textbook_review_answers.json');
+const knowledgeGraph = readJson('knowledge_graph.json');
+const crossLinks = readJson('cross_links.json');
+const examDrills = readJson('exam_drills.json');
 
 const kbById = new Map(knowledgeBase.map((u) => [u.id, u]));
 
@@ -28,15 +31,24 @@ function readProgress() {
   try {
     const p = JSON.parse(fs.readFileSync(PROGRESS_PATH, 'utf-8'));
     p.mcq = p.mcq || { round: 1, answered: {}, wrongIds: [], starIds: [] };
+    p.mcq.answered = p.mcq.answered || {};
+    p.mcq.wrongIds = p.mcq.wrongIds || [];
+    p.mcq.starIds = p.mcq.starIds || [];
     p.reviewMastery = p.reviewMastery || {};
+    p.reviewMeta = p.reviewMeta || {};
+    p.drillHistory = p.drillHistory || {};
     p.sprintTasks = p.sprintTasks || {};
+    p.preferences = p.preferences || { theme: 'light', recallLevel: 2, focusMode: false };
     return p;
   } catch {
     return {
       examDate: '2026-12-13',
       mcq: { round: 1, answered: {}, wrongIds: [], starIds: [] },
       reviewMastery: {},
+      reviewMeta: {},
+      drillHistory: {},
       sprintTasks: {},
+      preferences: { theme: 'light', recallLevel: 2, focusMode: false },
     };
   }
 }
@@ -84,7 +96,7 @@ function searchAll(rawQuery) {
 
   const reviewMatches = [];
   for (const rq of textbookReviewBank.questions) {
-    const hay = rq.question + ' ' + rq.chapterTitle + ' ' + rq.answerPoints.join(' ');
+    const hay = rq.question + ' ' + rq.chapterTitle + ' ' + (rq.mnemonic || '') + ' ' + rq.answerPoints.join(' ');
     const s = scoreText(hay);
     if (s > 0) reviewMatches.push({ score: s, ...rq });
   }
@@ -92,7 +104,7 @@ function searchAll(rawQuery) {
 
   const conceptMatches = [];
   for (const c of coreConcepts) {
-    const hay = c.name + ' ' + c.summary + ' ' + c.keywords.join(' ');
+    const hay = c.name + ' ' + c.summary + ' ' + (c.keywords || []).join(' ');
     const s = scoreText(hay);
     if (s > 0) conceptMatches.push({ score: s, ...c });
   }
@@ -103,7 +115,7 @@ function searchAll(rawQuery) {
     chunks: chunkMatches.slice(0, 25),
     mcqs: mcqMatches.slice(0, 20),
     reviewQuestions: reviewMatches.slice(0, 15),
-    concepts: conceptMatches.slice(0, 10),
+    concepts: conceptMatches.slice(0, 12),
   };
 }
 
@@ -111,6 +123,7 @@ const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
@@ -131,11 +144,14 @@ const server = http.createServer((req, res) => {
   if (req.method === 'GET' && pathname === '/api/health') {
     return sendJson(res, 200, {
       ok: true,
-      version: '2.0.0',
+      version: '3.0.0',
       node: process.version,
       stats: manifest.stats,
       mcqs: mcqBank.totalQuestions,
       reviewQuestions: textbookReviewBank.totalQuestions,
+      graphNodes: knowledgeGraph.nodes.length,
+      graphEdges: knowledgeGraph.edges.length,
+      examDrills: examDrills.totalDrills,
     });
   }
 
@@ -148,6 +164,9 @@ const server = http.createServer((req, res) => {
       textbookReviewBank,
       coreConcepts,
       pastExam,
+      knowledgeGraph,
+      crossLinks,
+      examDrills,
       progress: readProgress(),
     });
   }
@@ -199,7 +218,7 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`\n🚀 习概复习实验室 v2.0（大题体系 + 思维导图 + 69道课后题精答）已启动！`);
+  console.log(`\n🚀 习概复习实验室 v3.0（交互知识图谱 · 三级主动回忆 · 跨章实战演练）已启动！`);
   console.log(`   本地访问: http://localhost:${PORT}`);
-  console.log(`   Node ${process.version} | 教材切片: ${searchChunks.length} | 课后大题精答: ${textbookReviewBank.totalQuestions} | 必考选择: ${mcqBank.totalQuestions}\n`);
+  console.log(`   Node ${process.version} | 图谱节点: ${knowledgeGraph.nodes.length} | 课后大题: ${textbookReviewBank.totalQuestions} | 实战演练: ${examDrills.totalDrills} | 必考选择: ${mcqBank.totalQuestions}\n`);
 });

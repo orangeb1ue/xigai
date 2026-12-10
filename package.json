@@ -1,17 +1,19 @@
 {
   "name": "xigai-review-lab",
-  "version": "1.0.0",
-  "description": "习概 3 天期末冲刺复习实验室与备考总控（Node.js 18 零依赖离线运行版，内置 23.7 万字教材知识库 + 151 必考选择题 + 18 道 S/A/B 级大题主动回忆实验室）",
+  "version": "3.0.0",
+  "description": "习概复习实验室 v3.0（Node.js 18 零依赖离线运行：交互式全局知识图谱 + 69道大题三级主动回忆与专注背诵 + 跨章审题实战演练 + 151必考选择 + 23.7万字教材库）",
   "type": "module",
   "engines": {
     "node": ">=18.0.0"
   },
   "scripts": {
-    "start": "node server.mjs"
+    "start": "node server.mjs",
+    "build:data": "node scripts/build_enriched_data.mjs"
   },
   "keywords": [
     "xigai",
     "exam-prep",
+    "knowledge-graph",
     "active-recall",
     "nodejs"
   ],
