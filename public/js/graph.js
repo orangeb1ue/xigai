@@ -180,9 +180,26 @@ function renderAtomInspector(atomId) {
         <span class="pill ${st === 'mastered' ? 'pill-green' : st === 'fuzzy' ? 'pill-amber' : 'pill-gray'}">${st === 'mastered' ? '✓ 已稳握' : st === 'fuzzy' ? '△ 模糊' : '○ 待背'}</span>
       </div>
       <h3 style="margin:4px 0 4px;font-size:15.5px;">${escHtml(a.short)}</h3>
-      <p class="text-xs muted" style="margin:0 0 6px;">定位：${escHtml(a.role)} · 口诀：${escHtml(a.mnemonic || '')}</p>
-      <p class="text-xs" style="margin:0;">原题：${escHtml(a.question)}</p>
+      <p class="text-xs muted" style="margin:0 0 6px;">定位：${escHtml(a.role)} · ${escHtml(a.question)}</p>
     </div>
+
+    <div class="ins-skeleton-box">
+      <div><strong>🔑 一级骨架口诀：</strong>${escHtml(a.mnemonic || '')}</div>
+      ${q?.mindMap?.branches?.length ? `
+        <ul class="ins-branch-list">
+          ${q.mindMap.branches.map((b) => `<li><strong>${escHtml(b.label)}：</strong>${escHtml((b.items || []).join('；'))}</li>`).join('')}
+        </ul>
+      ` : ''}
+    </div>
+
+    ${q?.answerPoints?.length ? `
+      <details class="ins-points-fold" open>
+        <summary>📝 本核完整踩分句（点击黑块自测 · 不跳页直接背）</summary>
+        <ul>
+          ${q.answerPoints.map((pt) => `<li>${escHtml(pt).replace(/\{\{(.+?)\}\}/g, '<span class="cloze revealed">$1</span>')}</li>`).join('')}
+        </ul>
+      </details>
+    ` : ''}
 
     <div style="display:flex;gap:6px;flex-wrap:wrap;">
       <button class="btn btn-xs btn-primary" id="insAtomStudy">专注背这 1 核 →</button>
@@ -388,10 +405,19 @@ function renderAtomNetworkGraph(svg) {
     });
     el.addEventListener('mouseenter', (ev) => {
       if (!n || !tooltip) return;
+      const qObj = state.data.textbookReviewBank.questions.find((x) => x.id === aid);
+      const branches = qObj?.mindMap?.branches || [];
       const rect = viewport.getBoundingClientRect();
-      tooltip.style.left = `${Math.min(rect.width - 290, Math.max(10, ev.clientX - rect.left + 14))}px`;
-      tooltip.style.top = `${Math.min(rect.height - 110, Math.max(10, ev.clientY - rect.top + 12))}px`;
-      tooltip.innerHTML = `<strong>🧱 ${escHtml(n.short)}</strong><div class="text-xs muted" style="margin-bottom:4px;">${escHtml(n.role)} · 可拼装 ${n.leverageCount} 道衍生大题</div><div>${escHtml(n.question)}</div>`;
+      const ttX = Math.min(rect.width - 355, Math.max(10, ev.clientX - rect.left + 16));
+      const ttY = Math.min(rect.height - 200, Math.max(10, ev.clientY - rect.top + 12));
+      tooltip.style.left = `${ttX}px`;
+      tooltip.style.top = `${ttY}px`;
+      tooltip.innerHTML = `
+        <strong>🧱 ${escHtml(n.short)} <span class="muted text-xs">(${escHtml(n.chapterTitle)})</span></strong>
+        <div class="tt-mnemonic">🔑 口诀骨架：${escHtml(n.mnemonic || '')}</div>
+        ${branches.length ? `<div class="tt-branches">${branches.map((b) => `<div>• <strong>${escHtml(b.label)}</strong>：${escHtml((b.items || []).slice(0, 2).join(' / '))}</div>`).join('')}</div>` : ''}
+        <div class="muted text-xs" style="margin-top:5px;">单击在右侧展开完整采分句 · 双击专注背诵 · 可拼 ${n.leverageCount} 题</div>
+      `;
       tooltip.classList.remove('hidden');
     });
     el.addEventListener('dblclick', (ev) => {
@@ -583,10 +609,11 @@ export function renderKnowledgeGraph() {
       tooltip.style.left = `${Math.min(rect.width - 290, Math.max(10, ev.clientX - rect.left + 14))}px`;
       tooltip.style.top = `${Math.min(rect.height - 120, Math.max(10, ev.clientY - rect.top + 12))}px`;
       if (node.type === 'chapter') {
+        const chAtoms = state.data.textbookReviewBank.questions.filter((q) => q.chapterId === node.id && q.layer === 'atom');
         tooltip.innerHTML = `
           <strong>${escHtml(node.fullTitle)} <span class="muted">(${escHtml(node.pageRange)})</span></strong>
-          <div style="margin-bottom:4px;">${escHtml(node.coreThesis)}</div>
-          <div class="muted">大题 ${node.essayCount} 道（核心 ${node.coreEssayCount}） · 选择题 ${node.mcqCount} 道${node.isPastExam ? ' · 前年真题蓝本章' : ''}</div>
+          ${chAtoms.length ? `<div class="tt-mnemonic">${chAtoms.map((a) => `🧱 ${escHtml(a.atomShortName)}：${escHtml(a.mnemonic || '')}`).join('<br/>')}</div>` : ''}
+          <div class="muted">原子核 ${chAtoms.length} 核 · 共 ${node.essayCount} 道大题 · 选择 ${node.mcqCount} 题${node.isPastExam ? ' · 前年真题蓝本章' : ''}</div>
         `;
       } else if (node.type === 'module') {
         tooltip.innerHTML = `<strong>${escHtml(node.label)}</strong><div>${escHtml(node.coreLogic)}</div>`;

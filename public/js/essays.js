@@ -139,15 +139,17 @@ function buildEssayCard(q) {
     ${q.layer === 'composite' && q.assemblyFormula ? `
       <div class="formula-box">
         <div class="formula-head">
-          <span>🧩 考场拼装配方（不用从头死背，用已背底层原子核直接组装）</span>
-          <span class="text-xs muted">点击任意原子核积木直达背诵</span>
+          <span>🧩 考场拼装配方（点击任意积木原地展开其骨架口诀，无需跳页）</span>
+          <span class="text-xs muted">悬浮速览 · 点击原地展开</span>
         </div>
         <div class="formula-chain">
           ${q.assemblyFormula.atoms.map((a, idx) => {
             const mastered = state.progress.reviewMastery[a.id] === 'mastered';
-            return `${idx > 0 ? '<span class="formula-plus">+</span>' : ''}<button class="formula-brick ${mastered ? 'mastered' : ''}" data-jump-q="${a.id}" title="点击直达底层原子核：${escHtml(a.short)}">${mastered ? '✓ ' : '🧱 '}${escHtml(a.chapterTitle)} · ${escHtml(a.short)}</button>`;
+            const atomObj = state.data.textbookReviewBank.questions.find((x) => x.id === a.id);
+            return `${idx > 0 ? '<span class="formula-plus">+</span>' : ''}<button class="formula-brick ${mastered ? 'mastered' : ''}" data-peek-atom="${a.id}" title="口诀：${escHtml(atomObj?.mnemonic || a.short)}">${mastered ? '✓ ' : '🧱 '}${escHtml(a.chapterTitle)} · ${escHtml(a.short)} ▾</button>`;
           }).join('')}
         </div>
+        <div class="inline-atom-peek hidden"></div>
         <div class="formula-hook"><strong>🔧 现实行动抓手 / 延伸：</strong>${escHtml(q.assemblyFormula.actionHook)}</div>
       </div>
     ` : ''}
@@ -273,6 +275,39 @@ function buildEssayCard(q) {
       saveProgress();
       showToast(`已打卡：${st === 'mastered' ? '✓ 已稳握' : st === 'fuzzy' ? '△ 模糊（优先复习）' : '○ 未背'}`);
       renderEssays();
+    });
+  });
+
+  // Zero-jump inline Atom skeleton preview inside Composite Formula Box!
+  const peekBox = card.querySelector('.inline-atom-peek');
+  card.querySelectorAll('[data-peek-atom]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const aid = b.dataset.peekAtom;
+      if (!peekBox) return;
+      if (!peekBox.classList.contains('hidden') && peekBox.dataset.cur === aid) {
+        peekBox.classList.add('hidden');
+        peekBox.dataset.cur = '';
+        return;
+      }
+      const atomQ = state.data.textbookReviewBank.questions.find((x) => x.id === aid);
+      if (!atomQ) return;
+      peekBox.dataset.cur = aid;
+      peekBox.classList.remove('hidden');
+      peekBox.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:5px;">
+          <strong>🧱 ${escHtml(atomQ.chapterTitle)} · ${escHtml(atomQ.atomShortName || atomQ.question)}</strong>
+          <div style="display:flex;gap:5px;">
+            <button class="btn btn-xs btn-ghost" data-peek-go="${aid}">完整跳转 ↗</button>
+            <button class="btn btn-xs btn-ghost" data-peek-close>✕</button>
+          </div>
+        </div>
+        <div style="color:var(--amber);font-weight:700;margin-bottom:4px;">🔑 口诀：${escHtml(atomQ.mnemonic || '')}</div>
+        <ul style="margin:0;padding-left:16px;display:flex;flex-direction:column;gap:3px;color:var(--text-secondary);">
+          ${(atomQ.mindMap?.branches || []).map((br) => `<li><strong>${escHtml(br.label)}：</strong>${escHtml((br.items || []).join('；'))}</li>`).join('')}
+        </ul>
+      `;
+      peekBox.querySelector('[data-peek-go]')?.addEventListener('click', () => nav.jumpToEssay(aid));
+      peekBox.querySelector('[data-peek-close]')?.addEventListener('click', () => { peekBox.classList.add('hidden'); peekBox.dataset.cur = ''; });
     });
   });
 

@@ -39,7 +39,7 @@ export function renderConcepts() {
           <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:4px;">
             ${linkedQIds.slice(0, 3).map((qid) => {
               const rq = qMap.get(qid);
-              return rq ? `<button class="ch-link-pill" data-c-q="${qid}" title="${escHtml(rq.question)}">大题：${escHtml(rq.chapterTitle)}·${escHtml(rq.question.slice(0, 10))}…</button>` : '';
+              return rq ? `<button class="ch-link-pill" data-c-q="${qid}" title="口诀：${escHtml(rq.mnemonic || '')} | ${escHtml(rq.question)}">大题：${escHtml(rq.chapterTitle)}·${escHtml(rq.atomShortName || rq.question.slice(0, 10))}</button>` : '';
             }).join('')}
           </div>
         ` : ''}
