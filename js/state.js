@@ -98,60 +98,10 @@ export function showToast(msg) {
   el._t = setTimeout(() => el.classList.add('hidden'), 1900);
 }
 
-let saving = false;
-let dirty = false;
-
 export async function saveProgress() {
   if (!state.progress) return;
-  if (saving) {
-    dirty = true;
-    return;
-  }
-  saving = true;
-  try {
-    do {
-      dirty = false;
-      const res = await fetch('/api/progress', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(state.progress),
-        keepalive: true,
-      });
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
-      }
-    } while (dirty);
-  } catch (e) {
-    console.error('Failed to save progress:', e);
-  } finally {
-    saving = false;
-  }
-}
-
-if (typeof window !== 'undefined') {
-  window.addEventListener('pagehide', () => {
-    if (!dirty || !state.progress) return;
-    const payload = JSON.stringify(state.progress);
-    const blob = new Blob([payload], { type: 'application/json' });
-    if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
-      const sent = navigator.sendBeacon('/api/progress', blob);
-      if (sent) {
-        dirty = false;
-        return;
-      }
-    }
-    try {
-      fetch('/api/progress', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: payload,
-        keepalive: true,
-      });
-      dirty = false;
-    } catch {
-      // ignore during pagehide
-    }
-  });
+  try { localStorage.setItem('xigai_pages_progress_v1', JSON.stringify(state.progress)); }
+  catch { showToast('无法保存进度，请检查浏览器的存储权限'); }
 }
 
 export function applyTheme(theme) {

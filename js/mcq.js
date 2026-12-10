@@ -165,7 +165,7 @@ export function renderMcq() {
       : `✗ 答错了，已记入错题本。正确答案：${q.answer}. ${ansOpt?.text || ''}`;
     const excerptText = q.textbookExcerpt || '';
     $('mcqFeedbackExcerpt').textContent = `【教材依据 ${q.pageRef || ''}】${excerptText}`;
-    $('btnJumpTextbook').textContent = '对照教材原文';
+    $('btnJumpTextbook').textContent = '查看教材页码';
     $('btnJumpTextbook').onclick = () => nav.openTextbook({
       chunkId: q.chunkId,
       chapterId: q.chapterId,

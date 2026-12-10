@@ -1,3 +1,4 @@
+import { pagesFetch } from './js/pages-api.js';
 import { $, state, nav, saveProgress, showToast, applyTheme, toggleTheme } from './js/state.js';
 import { renderArchitecture, exitGraphFullscreen } from './js/graph.js';
 import { renderEssays, handleEssayKeydown } from './js/essays.js';
@@ -212,7 +213,7 @@ async function bootstrap() {
     const savedTheme = localStorage.getItem('xigai_theme');
     if (savedTheme) applyTheme(savedTheme);
 
-    const res = await fetch('/api/bootstrap');
+    const res = await pagesFetch('/api/bootstrap');
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}`);
     }

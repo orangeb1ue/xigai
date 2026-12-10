@@ -1,3 +1,4 @@
+import { pagesFetch } from './pages-api.js';
 import { $, escHtml, state, nav } from './state.js';
 
 const SUGGESTED_SEARCHES = ['中国式现代化', '两个确立', '新质生产力', '全过程人民民主', '自我革命'];
@@ -80,11 +81,11 @@ export async function loadReaderChapter(chId, highlightTerm = '') {
 
   document.querySelectorAll('.toc-btn').forEach((b) => b.classList.toggle('active', b.dataset.id === chId));
   const body = $('readerBody');
-  body.innerHTML = '<p class="muted" style="text-indent:0;">正在加载本章正文...</p>';
+  body.innerHTML = '<p class="muted" style="text-indent:0;">正在加载章节目录...</p>';
 
   let u;
   try {
-    const res = await fetch(`/api/chapter/${encodeURIComponent(chId)}`);
+    const res = await pagesFetch(`/api/chapter/${encodeURIComponent(chId)}`);
     if (seq !== reqSeq) return;
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     u = await res.json();
@@ -94,7 +95,7 @@ export async function loadReaderChapter(chId, highlightTerm = '') {
     body.innerHTML = `
       <div class="empty-box" style="padding:36px 16px;font-family:var(--font-sans);">
         <div class="empty-emoji">!</div>
-        <h3 style="margin:0 0 6px;">章节正文加载失败</h3>
+        <h3 style="margin:0 0 6px;">章节目录加载失败</h3>
         <p class="muted text-sm" style="margin:0 0 14px;">未能获取该章节内容（${escHtml(err?.message || '网络异常')}），请稍后重试。</p>
         <button type="button" class="btn btn-primary" id="btnReaderRetry">重新加载本章</button>
       </div>
@@ -165,7 +166,7 @@ export async function runGlobalSearch() {
 
   let out;
   try {
-    const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
+    const res = await pagesFetch(`/api/search?q=${encodeURIComponent(q)}`);
     if (seq !== reqSeq) return;
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     out = await res.json();

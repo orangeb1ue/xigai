@@ -362,12 +362,12 @@ function buildEssayCard(q) {
 
     ${q.textbookEvidence?.length ? `
       <details class="evidence-details">
-        <summary>教材原文依据（${q.textbookEvidence.map((e) => escHtml(e.pageRef)).join(' / ')}）</summary>
+        <summary>教材出处（${q.textbookEvidence.map((e) => escHtml(e.pageRef)).join(' / ')}）</summary>
         ${q.textbookEvidence.map((e, idx) => `
           <div class="evidence-item">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px;font-family:var(--font-sans);">
               <span style="font-weight:600;font-size:12.5px;">${escHtml(e.breadcrumb)} · ${escHtml(e.pageRef)}</span>
-              <button class="page-ref-btn" data-ev-idx="${idx}">展开大段原文</button>
+              <button class="page-ref-btn" data-ev-idx="${idx}">查看教材页码</button>
             </div>
             <div>${escHtml(e.excerpt)}</div>
           </div>
@@ -491,7 +491,7 @@ function buildEssayCard(q) {
         pageRef: ev.pageRef,
         excerpt: ev.excerpt,
         keywords: clozeKws.slice(0, 6),
-        sourceLabel: `${q.chapterTitle}大题 · 教材原文依据`,
+        sourceLabel: `${q.chapterTitle}大题 · 教材出处`,
       });
     });
   });

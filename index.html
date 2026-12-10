@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>习概复习实验室 v4.0 · 当代学术书房</title>
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
   <header class="topbar">
@@ -41,7 +41,7 @@
           </button>
           <button class="nav-btn" data-view="reader">
             <svg class="icon-svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.2 3.2h4.2A1.6 1.6 0 0 1 8 4.8v8.4a1.2 1.2 0 0 0-1.2-1.2H2.2V3.2ZM13.8 3.2H9.6A1.6 1.6 0 0 0 8 4.8v8.4a1.2 1.2 0 0 1 1.2-1.2h4.6V3.2Z"/></svg>
-            教材检索
+            复习检索
           </button>
         </nav>
         <div class="util-btns">
@@ -102,7 +102,7 @@
               <svg class="icon-svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="3" r="1.8"/><circle cx="3" cy="12.5" r="1.8"/><circle cx="13" cy="12.5" r="1.8"/><path d="M7.1 4.6 3.9 10.9M8.9 4.6l3.2 6.3M4.8 12.5h6.4"/></svg>
               《习概》全书交互式知识图谱（总 → 魂 → 体 → 保）
             </h2>
-            <p class="muted text-xs" style="margin:2px 0 0;">滚轮缩放、拖拽平移、聚焦板块与知识桥，悬浮速览教材核心论断，点击节点在右侧穿透大题与原文</p>
+            <p class="muted text-xs" style="margin:2px 0 0;">滚轮缩放、拖拽平移、聚焦板块与知识桥，悬浮速览教材核心论断，点击节点在右侧穿透大题与页码</p>
           </div>
         </div>
 
@@ -335,7 +335,7 @@
             <strong id="mcqFeedbackTitle"></strong>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
               <button class="btn btn-xs btn-soft hidden" id="btnMcqJumpEssay">关联大题 →</button>
-              <button class="btn btn-xs btn-secondary" id="btnJumpTextbook">查看教材原文 →</button>
+              <button class="btn btn-xs btn-secondary" id="btnJumpTextbook">查看教材页码 →</button>
             </div>
           </div>
           <p id="mcqFeedbackExcerpt" class="feedback-excerpt"></p>
@@ -354,7 +354,7 @@
       <div class="card toolbar-card">
         <div>
           <h2 style="margin:0;font-size:15.5px;">33 个高频核心概念双向穿透矩阵</h2>
-          <p class="muted text-xs" style="margin:2px 0 0;">专治易混数字提法，直达关联课后大题、必考选择题与教材原文切片</p>
+          <p class="muted text-xs" style="margin:2px 0 0;">专治易混数字提法，直达关联课后大题、必考选择题与教材页码</p>
         </div>
         <input type="text" id="conceptSearch" class="input" placeholder="筛选提法，如：两个、六个、现代化..." style="width:240px;" />
       </div>
@@ -364,7 +364,7 @@
     <!-- ==================== VIEW 6: TEXTBOOK READER & FULL-TEXT SEARCH ==================== -->
     <section id="view-reader" class="view">
       <div class="card search-bar-card">
-        <input type="text" id="globalSearchInput" class="input search-input" placeholder="全书 23.7 万字毫秒检索（快捷键 /）：同步搜核心概念 + 69道大题 + 151道选择 + 教材切片..." />
+        <input type="text" id="globalSearchInput" class="input search-input" placeholder="搜索核心概念、练习题和教材目录…（快捷键 /）" />
         <button class="btn btn-primary" id="btnGlobalSearch">全书检索</button>
         <button class="btn btn-ghost hidden" id="btnClearSearch">返回章节阅读</button>
       </div>
@@ -377,11 +377,11 @@
           <div id="readerToc" class="toc-list"></div>
         </aside>
         <article class="card reader-content reader-body" id="readerBody">
-          <p class="muted">正在加载教材原文...</p>
+          <p class="muted">正在加载目录…</p>
         </article>
       </div>
     </section>
-  </main>
+  <p class="muted text-xs" style="text-align:center;padding:12px">公开复习版 · 不提供教材原文 · 进度仅保存在当前浏览器</p></main>
 
   <!-- MCQ Answer Sheet Modal -->
   <div id="sheetModal" class="modal hidden">
@@ -419,10 +419,10 @@
 
   <!-- Global Slide-Over Textbook Evidence Drawer -->
   <div id="drawerBackdrop" class="drawer-backdrop hidden"></div>
-  <aside id="textbookDrawer" class="textbook-drawer hidden" aria-label="教材原文关联窗口">
+  <aside id="textbookDrawer" class="textbook-drawer hidden" aria-label="教材出处窗口">
     <div class="drawer-head">
       <div class="drawer-head-top">
-        <h3 id="drawerTitle">教材原文关联上下文</h3>
+        <h3 id="drawerTitle">教材出处上下文</h3>
         <div style="display:flex;gap:5px;align-items:center;">
           <button class="btn btn-xs btn-ghost" id="btnDrawerWide" title="切换宽窄栏">宽栏</button>
           <button class="btn btn-xs btn-soft" id="btnDrawerOpenFull">全书阅读器打开 →</button>
@@ -435,6 +435,6 @@
   </aside>
 
   <div id="toast" class="toast hidden"></div>
-  <script type="module" src="/app.js"></script>
+  <script type="module" src="./app.js"></script>
 </body>
 </html>

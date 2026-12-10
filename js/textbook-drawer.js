@@ -1,3 +1,4 @@
+import { pagesFetch } from './pages-api.js';
 import { $, escHtml, state, nav } from './state.js';
 
 const chapterCache = new Map();
@@ -113,7 +114,7 @@ function renderParagraphs(rawText, terms = []) {
 
 async function fetchChunk(chunkId) {
   if (chunkCache.has(chunkId)) return chunkCache.get(chunkId);
-  const res = await fetch(`/api/chunk/${encodeURIComponent(chunkId)}`);
+  const res = await pagesFetch(`/api/chunk/${encodeURIComponent(chunkId)}`);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = await res.json();
   chunkCache.set(chunkId, data);
@@ -122,7 +123,7 @@ async function fetchChunk(chunkId) {
 
 async function fetchChapter(chapterId) {
   if (chapterCache.has(chapterId)) return chapterCache.get(chapterId);
-  const res = await fetch(`/api/chapter/${encodeURIComponent(chapterId)}`);
+  const res = await pagesFetch(`/api/chapter/${encodeURIComponent(chapterId)}`);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = await res.json();
   chapterCache.set(chapterId, data);
