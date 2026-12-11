@@ -1,4 +1,4 @@
-import { $, state, nav, saveProgress, showToast, applyTheme, toggleTheme } from './js/state.js';
+import { $, state, nav, saveProgress, readLocalProgressBackup, showToast, applyTheme, toggleTheme } from './js/state.js';
 import { renderArchitecture, exitGraphFullscreen } from './js/graph.js';
 import { renderEssays, handleEssayKeydown } from './js/essays.js';
 import { renderDrill } from './js/drill.js';
