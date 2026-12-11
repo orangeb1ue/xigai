@@ -108,11 +108,64 @@ export function showToast(msg) {
   el._t = setTimeout(() => el.classList.add('hidden'), 1900);
 }
 
+export const PROGRESS_BACKUP_KEY = 'xigai_progress_backup_v1';
+
 let saving = false;
 let dirty = false;
+let unsynced = false;
+let warnedSaveFail = false;
+
+function writeLocalBackup() {
+  if (!state.progress) return;
+  try {
+    localStorage.setItem(PROGRESS_BACKUP_KEY, JSON.stringify(state.progress));
+  } catch {
+    // ignore quota errors
+  }
+}
+
+export function readLocalProgressBackup() {
+  try {
+    const raw = localStorage.getItem(PROGRESS_BACKUP_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function flushProgressBeacon() {
+  if (!state.progress || (!unsynced && !dirty && !saving)) return;
+  writeLocalBackup();
+  const payload = JSON.stringify(state.progress);
+  const blob = new Blob([payload], { type: 'application/json' });
+  if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+    const sent = navigator.sendBeacon('/api/progress', blob);
+    if (sent) {
+      dirty = false;
+      return;
+    }
+  }
+  try {
+    fetch('/api/progress', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: payload,
+      keepalive: true,
+    });
+    dirty = false;
+  } catch {
+    // ignore during unload
+  }
+}
 
 export async function saveProgress() {
   if (!state.progress) return;
+  state.progress.updatedAt = Date.now();
+  writeLocalBackup();
+  unsynced = true;
+
   if (saving) {
     dirty = true;
     return;
@@ -130,36 +183,31 @@ export async function saveProgress() {
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
       }
+      if (!dirty) {
+        unsynced = false;
+        warnedSaveFail = false;
+      }
     } while (dirty);
   } catch (e) {
     console.error('Failed to save progress:', e);
+    unsynced = true;
+    if (!warnedSaveFail) {
+      warnedSaveFail = true;
+      showToast('本地服务暂未响应，进度已暂存浏览器并在下次自动同步');
+    }
   } finally {
     saving = false;
   }
 }
 
 if (typeof window !== 'undefined') {
-  window.addEventListener('pagehide', () => {
-    if (!dirty || !state.progress) return;
-    const payload = JSON.stringify(state.progress);
-    const blob = new Blob([payload], { type: 'application/json' });
-    if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
-      const sent = navigator.sendBeacon('/api/progress', blob);
-      if (sent) {
-        dirty = false;
-        return;
-      }
-    }
-    try {
-      fetch('/api/progress', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: payload,
-        keepalive: true,
-      });
-      dirty = false;
-    } catch {
-      // ignore during pagehide
+  window.addEventListener('pagehide', flushProgressBeacon);
+  window.addEventListener('beforeunload', flushProgressBeacon);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      flushProgressBeacon();
+    } else if (document.visibilityState === 'visible' && unsynced) {
+      saveProgress();
     }
   });
 }

@@ -229,7 +229,22 @@ async function bootstrap() {
     }
     const payload = await res.json();
     state.data = payload;
-    state.progress = payload.progress;
+    const serverProgress = payload.progress || {};
+    const localBackup = readLocalProgressBackup();
+    const serverTs = Number(serverProgress.updatedAt || 0);
+    const localTs = Number(localBackup?.updatedAt || 0);
+    const serverMcqCount = Object.keys(serverProgress?.mcq?.answered || {}).length;
+    const localMcqCount = Object.keys(localBackup?.mcq?.answered || {}).length;
+    const sameRound = (serverProgress?.mcq?.round || 1) === (localBackup?.mcq?.round || 1);
+    const useLocal = Boolean(
+      localBackup &&
+      (localTs > serverTs || (serverTs === 0 && sameRound && localMcqCount > serverMcqCount))
+    );
+    state.progress = useLocal ? localBackup : serverProgress;
+    if (useLocal) {
+      saveProgress();
+      setTimeout(() => showToast('已自动恢复上次未同步的做题记录'), 300);
+    }
 
     const prefs = state.progress.preferences || {};
     if (!savedTheme && prefs.theme) applyTheme(prefs.theme);

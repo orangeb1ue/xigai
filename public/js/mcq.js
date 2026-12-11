@@ -5,6 +5,8 @@ import { $, alignBelowHeader, escHtml, state, saveProgress, showToast, nav } fro
 let newRoundGuardBound = false;
 let newRoundTimer = null;
 let mcqNavSyncBound = false;
+// Per-session retry answers for 'wrong' mode so wrong questions open fresh and answerable
+let wrongSessionAnswered = {};
 
 function ensureMcqNavSync() {
   if (mcqNavSyncBound) return;
@@ -70,6 +72,7 @@ export function buildMcqQueue(resetCursor = true, targetMcqId = null) {
   let list = state.data.mcqBank.questions.slice();
   if (state.mcqChapter !== 'all') list = list.filter((q) => q.chapterId === state.mcqChapter);
   if (state.mcqMode === 'wrong') {
+    if (resetCursor) wrongSessionAnswered = {};
     const ws = new Set(state.progress.mcq.wrongIds || []);
     list = list.filter((q) => ws.has(q.id));
   } else if (state.mcqMode === 'star') {
@@ -125,7 +128,8 @@ export function renderMcq() {
   const q = state.data.mcqBank.questions.find((x) => x.id === state.mcqQueue[state.mcqCursor]);
   if (!q) return;
 
-  const userAns = state.progress.mcq.answered[q.id];
+  const isWrongMode = state.mcqMode === 'wrong';
+  const userAns = isWrongMode ? wrongSessionAnswered[q.id] : state.progress.mcq.answered[q.id];
   const isMem = state.mcqMode === 'memorize';
   const revealed = isMem || Boolean(userAns);
   const isStar = (state.progress.mcq.starIds || []).includes(q.id);
@@ -167,8 +171,35 @@ export function renderMcq() {
     $('mcqFeedbackTitle').textContent = isMem
       ? `标准答案：${q.answer}. ${ansOpt?.text || ''}`
       : isRight
-      ? `✓ 回答正确！（答案：${q.answer}）`
+      ? (isWrongMode
+          ? `✓ 攻坚成功！（答案：${q.answer}）可点右上角「移出错题本」`
+          : `✓ 回答正确！（答案：${q.answer}）`)
       : `✗ 答错了，已记入错题本。正确答案：${q.answer}. ${ansOpt?.text || ''}`;
+
+    // Inject/toggle single-question "↻ 重做本题" button for any answered card
+    let retryBtn = $('btnMcqRetryOne');
+    const jumpTbBtn = $('btnJumpTextbook');
+    if (!retryBtn && jumpTbBtn && jumpTbBtn.parentElement) {
+      retryBtn = document.createElement('button');
+      retryBtn.id = 'btnMcqRetryOne';
+      retryBtn.type = 'button';
+      retryBtn.className = 'btn btn-xs btn-secondary';
+      retryBtn.textContent = '↻ 重做本题';
+      jumpTbBtn.parentElement.insertBefore(retryBtn, jumpTbBtn);
+    }
+    if (retryBtn) {
+      retryBtn.classList.toggle('hidden', isMem);
+      retryBtn.onclick = () => {
+        clearTimeout(state.autoNextTimer);
+        if (isWrongMode) {
+          delete wrongSessionAnswered[q.id];
+        } else {
+          delete state.progress.mcq.answered[q.id];
+          saveProgress();
+        }
+        renderMcq();
+      };
+    }
     const excerptText = q.textbookExcerpt || '';
     $('mcqFeedbackExcerpt').textContent = `【教材依据 ${q.pageRef || ''}】${excerptText}`;
     $('btnJumpTextbook').textContent = '对照教材原文';
@@ -199,6 +230,9 @@ export function renderMcq() {
 
 export function handleMcqAnswer(q, chosen) {
   clearTimeout(state.autoNextTimer);
+  if (state.mcqMode === 'wrong') {
+    wrongSessionAnswered[q.id] = chosen;
+  }
   state.progress.mcq.answered[q.id] = chosen;
   if (chosen !== q.answer && !state.progress.mcq.wrongIds.includes(q.id)) {
     state.progress.mcq.wrongIds.push(q.id);
@@ -228,7 +262,7 @@ export function openSheet() {
   grid.innerHTML = '';
   state.mcqQueue.forEach((id, idx) => {
     const q = qMap.get(id);
-    const ans = state.progress.mcq.answered[id];
+    const ans = state.mcqMode === 'wrong' ? wrongSessionAnswered[id] : state.progress.mcq.answered[id];
     const btn = document.createElement('button');
     btn.className = 'sheet-num';
     if (idx === state.mcqCursor) btn.classList.add('cur');
@@ -300,7 +334,8 @@ export function handleMcqKeydown(e) {
   if (!q) return;
   const map = { a: 'A', b: 'B', c: 'C', d: 'D', '1': 'A', '2': 'B', '3': 'C', '4': 'D' };
   const k = map[e.key.toLowerCase()];
-  if (k && state.mcqMode !== 'memorize' && !state.progress.mcq.answered[q.id]) {
+  const curAns = state.mcqMode === 'wrong' ? wrongSessionAnswered[q.id] : state.progress.mcq.answered[q.id];
+  if (k && state.mcqMode !== 'memorize' && !curAns) {
     handleMcqAnswer(q, k);
   } else if (e.key === 'ArrowRight' && state.mcqCursor < state.mcqQueue.length - 1) {
     clearTimeout(state.autoNextTimer);

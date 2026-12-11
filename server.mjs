@@ -56,9 +56,34 @@ function readProgress() {
 }
 
 function writeProgress(data) {
-  const tmp = PROGRESS_PATH + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf-8');
-  fs.renameSync(tmp, PROGRESS_PATH);
+  const payload = JSON.stringify(data, null, 2);
+  const tmp = `${PROGRESS_PATH}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 7)}.tmp`;
+  try {
+    fs.writeFileSync(tmp, payload, 'utf-8');
+    let renamed = false;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        fs.renameSync(tmp, PROGRESS_PATH);
+        renamed = true;
+        break;
+      } catch (err) {
+        if (err && (err.code === 'EPERM' || err.code === 'EBUSY' || err.code === 'EACCES') && attempt < 2) {
+          continue;
+        }
+        // Fallback for Windows file-lock contention on rename
+        fs.writeFileSync(PROGRESS_PATH, payload, 'utf-8');
+        renamed = true;
+        break;
+      }
+    }
+    if (!renamed) fs.writeFileSync(PROGRESS_PATH, payload, 'utf-8');
+  } finally {
+    try {
+      if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+    } catch {
+      // ignore temp cleanup errors
+    }
+  }
 }
 
 function searchAll(rawQuery) {
@@ -226,16 +251,22 @@ const server = http.createServer((req, res) => {
     });
     req.on('end', () => {
       if (tooLarge) return;
+      let parsed;
       try {
         const raw = Buffer.concat(chunks).toString('utf8');
-        const parsed = JSON.parse(raw || '{}');
-        if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-          return sendJson(res, 400, { error: 'Progress payload must be a JSON object' });
-        }
+        parsed = JSON.parse(raw || '{}');
+      } catch {
+        return sendJson(res, 400, { error: 'Invalid JSON payload' });
+      }
+      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+        return sendJson(res, 400, { error: 'Progress payload must be a JSON object' });
+      }
+      try {
         writeProgress(parsed);
         sendJson(res, 200, { ok: true });
-      } catch {
-        sendJson(res, 400, { error: 'Invalid JSON payload' });
+      } catch (err) {
+        console.error('Failed to write user_progress.json:', err);
+        sendJson(res, 500, { error: 'Failed to persist progress' });
       }
     });
     return;
